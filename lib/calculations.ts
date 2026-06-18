@@ -1,0 +1,143 @@
+import type { Assumptions, Results, Verdict } from "@/types";
+
+const verdictCopy: Record<Verdict, string> = {
+  "Likely not worth it": "This 12-month scenario produces too little value relative to the 100k XPL lock and its risks.",
+  Borderline: "This scenario leaves a limited edge that funding, token, or liquidity risk can erase.",
+  Interesting: "This scenario looks compelling if the lock and remaining XPL exposure fit your portfolio.",
+  "Strong setup": "This scenario leaves substantial room for carry, execution, and token risk.",
+};
+
+export function calculateVerdict(value: number): Verdict {
+  if (value < 1_500) return "Likely not worth it";
+  if (value < 3_500) return "Borderline";
+  if (value < 7_000) return "Interesting";
+  return "Strong setup";
+}
+
+export function calculateHedgedVerdict(value: number): Verdict {
+  if (value < 0) return "Likely not worth it";
+  if (value < 2_000) return "Borderline";
+  if (value <= 5_000) return "Interesting";
+  return "Strong setup";
+}
+
+export function calculateResults(a: Assumptions): Results {
+  const lockNotionalUsd = a.lockAmountXpl * a.currentXplPrice;
+  const annualEligibleSpend = a.monthlyEligibleSpend * 12;
+  const baseCashbackAnnual = Math.min(
+    annualEligibleSpend * a.baseCashbackRate,
+    a.baseCashbackAnnualCap,
+  );
+  const aiCreditAnnual = Math.min(a.monthlyAiSpend * 12, a.aiCreditAnnualCap);
+  const airlineCreditAnnual = Math.min(
+    a.monthlyAirlineSpend * 12 * 0.1,
+    a.airlineCreditAnnualCap,
+  );
+  const subscriptionAnnual =
+    (a.userUsesChatGPT ? a.chatgptAnnualValue : 0) +
+    (a.userUsesClaude ? a.claudeAnnualValue : 0);
+  const grossAnnualValue =
+    baseCashbackAnnual +
+    aiCreditAnnual +
+    airlineCreditAnnual +
+    subscriptionAnnual +
+    a.referralAnnualValue +
+    a.otherAnnualValue -
+    a.cardFeesAnnual;
+  const benefitYield = lockNotionalUsd ? grossAnnualValue / lockNotionalUsd : 0;
+  const baseOnlyMonthlySpendNeededForTargetValue = a.baseCashbackRate
+    ? a.targetAnnualValue / a.baseCashbackRate / 12
+    : 0;
+
+  const hedgedNotionalUsd = a.hedgeEnabled ? lockNotionalUsd * (a.hedgePercent / 100) : 0;
+  const annualFundingCost = hedgedNotionalUsd * a.fundingAprPaidByShort;
+  const tradingFeesAnnual = hedgedNotionalUsd * a.tradingFeeRateRoundTrip;
+  const marginCostAnnual = a.hedgeLeverage
+    ? (hedgedNotionalUsd / a.hedgeLeverage) * a.marginAprCost
+    : 0;
+  const totalHedgeCost = a.hedgeEnabled
+    ? annualFundingCost + tradingFeesAnnual + marginCostAnnual + a.extraRiskBuffer
+    : 0;
+  const netAnnualValueHedged = grossAnnualValue - totalHedgeCost;
+  const netYieldOnLockHedged = lockNotionalUsd ? netAnnualValueHedged / lockNotionalUsd : 0;
+  const xplPriceChangePct = a.currentXplPrice
+    ? a.futureXplPrice / a.currentXplPrice - 1
+    : 0;
+  const priceChangeUsd = a.futureXplPrice - a.currentXplPrice;
+  const spotTokenPnl = a.lockAmountXpl * priceChangeUsd;
+  const shortHedgePnl = a.hedgeEnabled && priceChangeUsd !== 0
+    ? -(a.lockAmountXpl * (a.hedgePercent / 100) * priceChangeUsd)
+    : 0;
+  const netTokenPnl = spotTokenPnl + shortHedgePnl;
+  const totalScenarioOutcome =
+    (a.hedgeEnabled ? netAnnualValueHedged : grossAnnualValue) + netTokenPnl;
+
+  const verdict = a.hedgeEnabled
+    ? calculateHedgedVerdict(totalScenarioOutcome)
+    : calculateVerdict(totalScenarioOutcome);
+
+  return {
+    lockNotionalUsd,
+    annualEligibleSpend,
+    baseCashbackAnnual,
+    aiCreditAnnual,
+    airlineCreditAnnual,
+    subscriptionAnnual,
+    grossAnnualValue,
+    benefitYield,
+    baseOnlyMonthlySpendNeededForTargetValue,
+    hedgedNotionalUsd,
+    annualFundingCost,
+    tradingFeesAnnual,
+    marginCostAnnual,
+    totalHedgeCost,
+    netAnnualValueHedged,
+    netYieldOnLockHedged,
+    platinumEquivalentLocks: a.lockAmountXpl ? a.currentLockedXpl / a.lockAmountXpl : 0,
+    percentOfMonthlyUnlockAbsorbed: a.monthlyEcosystemUnlockXpl
+      ? a.currentLockedXpl / a.monthlyEcosystemUnlockXpl
+      : 0,
+    percentOfSeptemberCliffAbsorbed: a.septemberCliffXpl
+      ? a.currentLockedXpl / a.septemberCliffXpl
+      : 0,
+    verdict,
+    verdictCopy: verdictCopy[verdict],
+    liquidationSensitivity:
+      a.hedgeLeverage >= 3
+        ? "High liquidation sensitivity"
+        : a.hedgeLeverage > 1.5
+          ? "Moderate liquidation sensitivity"
+          : "Lower liquidation sensitivity",
+    xplPriceChangePct,
+    spotTokenPnl,
+    shortHedgePnl,
+    netTokenPnl,
+    totalScenarioOutcome,
+  };
+}
+
+export function getUserScenarios(a: Assumptions, users: number[]) {
+  return users.map((userCount) => {
+    const lockedXpl = userCount * a.lockAmountXpl;
+    return {
+      users: userCount,
+      lockedXpl,
+      lockedUsd: lockedXpl * a.currentXplPrice,
+      monthlyUnlockCoverage: lockedXpl / a.monthlyEcosystemUnlockXpl,
+      septemberCliffCoverage: lockedXpl / a.septemberCliffXpl,
+      percentOfTotalSupply: lockedXpl / a.totalSupplyXpl,
+    };
+  });
+}
+
+export function getSensitivityScenarios(a: Assumptions, grossAnnualValue: number, prices: number[]) {
+  return prices.map((price) => {
+    const lockNotional = a.lockAmountXpl * price;
+    return {
+      price,
+      lockNotional,
+      benefitYield: lockNotional ? grossAnnualValue / lockNotional : 0,
+      hedgeFundingCost: lockNotional * a.fundingAprPaidByShort,
+    };
+  });
+}
