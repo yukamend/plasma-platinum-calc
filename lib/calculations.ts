@@ -130,6 +130,31 @@ export function getUserScenarios(a: Assumptions, users: number[]) {
   });
 }
 
+export function getAdoptionScenarioUserCounts(currentEquivalentUsers: number, presetCounts: number[]) {
+  const currentUserCount = Math.max(0, Math.round(currentEquivalentUsers));
+  return [currentUserCount, ...presetCounts.filter((userCount) => userCount > currentUserCount)];
+}
+
+export function getAdoptionScenarios(a: Assumptions, presetCounts: number[]) {
+  const currentEquivalentUsers = a.lockAmountXpl ? a.currentLockedXpl / a.lockAmountXpl : 0;
+  const [currentUserCount, ...higherPresetCounts] = getAdoptionScenarioUserCounts(
+    currentEquivalentUsers,
+    presetCounts,
+  );
+
+  return [
+    {
+      users: currentUserCount,
+      lockedXpl: a.currentLockedXpl,
+      lockedUsd: a.currentLockedXpl * a.currentXplPrice,
+      monthlyUnlockCoverage: a.currentLockedXpl / a.monthlyEcosystemUnlockXpl,
+      septemberCliffCoverage: a.currentLockedXpl / a.septemberCliffXpl,
+      percentOfTotalSupply: a.currentLockedXpl / a.totalSupplyXpl,
+    },
+    ...getUserScenarios(a, higherPresetCounts),
+  ];
+}
+
 export function getSensitivityScenarios(a: Assumptions, grossAnnualValue: number, prices: number[]) {
   return prices.map((price) => {
     const lockNotional = a.lockAmountXpl * price;

@@ -24,9 +24,17 @@ export function ScenarioTable({ rows }: { rows: Scenario[] }) {
           </tr>
         </thead>
         <tbody className="font-mono">
-          {rows.map((row) => (
-            <tr key={row.users} className="border-b border-line/70 last:border-0 hover:bg-white/[0.025]">
-              <td className="px-4 py-3.5 font-semibold text-ink">{formatNumber(row.users)}</td>
+          {rows.map((row, index) => (
+            <tr
+              key={row.users}
+              className={index === 0
+                ? "border-b border-brand/40 bg-brand/[0.06]"
+                : "border-b border-line/70 last:border-0 hover:bg-white/[0.025]"}
+            >
+              <td className="px-4 py-3.5 font-semibold text-ink">
+                <span>{formatNumber(row.users)}</span>
+                {index === 0 && <span className="ml-2 font-sans text-[9px] uppercase tracking-wide text-warning">Current</span>}
+              </td>
               <td className="px-4 py-3.5 text-[#c8d8d3]" title={formatNumber(row.lockedXpl)}>{formatXpl(row.lockedXpl)}</td>
               <td className="px-4 py-3.5 text-[#c8d8d3]">{formatUsd(row.lockedUsd)}</td>
               <td className="px-4 py-3.5 text-brand">{formatPercent(row.monthlyUnlockCoverage)}</td>

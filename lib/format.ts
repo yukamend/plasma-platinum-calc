@@ -10,8 +10,8 @@ export const formatUsdPrecise = (value: number) =>
   new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
-    minimumFractionDigits: value < 10 ? 2 : 0,
-    maximumFractionDigits: value < 10 ? 2 : 0,
+    minimumFractionDigits: value < 1 ? 4 : value < 10 ? 2 : 0,
+    maximumFractionDigits: value < 1 ? 4 : value < 10 ? 2 : 0,
   }).format(value);
 
 export const formatPercent = (value: number) => `${(value * 100).toFixed(1)}%`;

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { calculateHedgedVerdict, calculateResults, getSensitivityScenarios, getUserScenarios } from "./calculations";
+import {
+  calculateHedgedVerdict,
+  calculateResults,
+  getAdoptionScenarios,
+  getAdoptionScenarioUserCounts,
+  getSensitivityScenarios,
+  getUserScenarios,
+} from "./calculations";
 import { DEFAULTS } from "./defaults";
+import { parseCoinGeckoXplPrice } from "./market";
 import { encodeBalanceOf, hexWeiToNumber } from "./onchain";
 
 const HEDGED_DEFAULTS = { ...DEFAULTS, hedgeEnabled: true };
@@ -120,10 +128,45 @@ describe("Platinum calculations", () => {
     });
   });
 
+  it("keeps the current equivalent-user count first and removes passed presets", () => {
+    const presets = [260, 500, 1_000, 2_500];
+
+    expect(getAdoptionScenarioUserCounts(330.9, presets)).toEqual([331, 500, 1_000, 2_500]);
+    expect(getAdoptionScenarioUserCounts(600, presets)).toEqual([600, 1_000, 2_500]);
+    expect(getAdoptionScenarioUserCounts(500, presets)).toEqual([500, 1_000, 2_500]);
+
+    const scenarios = getAdoptionScenarios(
+      { ...DEFAULTS, currentLockedXpl: 33_092_000, lockAmountXpl: 150_000 },
+      presets,
+    );
+    expect(scenarios.map((scenario) => scenario.users)).toEqual([221, 260, 500, 1_000, 2_500]);
+    expect(scenarios[0].lockedXpl).toBe(33_092_000);
+  });
+
   it("decodes the sourced WXPL balance as XPL-equivalent", () => {
     expect(
       encodeBalanceOf("0xe035a6a5aba726bd162e273a22ff85ae5f6e04c3"),
     ).toBe("0x70a08231000000000000000000000000e035a6a5aba726bd162e273a22ff85ae5f6e04c3");
     expect(hexWeiToNumber("0x171414ce8fbe6b61540000")).toBe(27_900_125);
+  });
+
+  it("validates the sourced XPL market price", () => {
+    const now = 1_750_000_100_000;
+    expect(parseCoinGeckoXplPrice(
+      { plasma: { usd: 0.08483, last_updated_at: 1_750_000_000 } },
+      now,
+    )).toEqual({
+      usdPrice: 0.08483,
+      lastUpdatedAt: "2025-06-15T15:06:40.000Z",
+    });
+    expect(() => parseCoinGeckoXplPrice(
+      { plasma: { usd: -1, last_updated_at: 1_750_000_000 } },
+      now,
+    )).toThrow();
+    expect(() => parseCoinGeckoXplPrice(
+      { plasma: { usd: 0.08483, last_updated_at: 1_749_999_000 } },
+      now,
+    )).toThrow("Stale Plasma price data");
+    expect(() => parseCoinGeckoXplPrice({ bitcoin: { usd: 100_000 } }, now)).toThrow();
   });
 });

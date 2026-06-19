@@ -73,13 +73,13 @@ export function TokenomicsChart({
             y={monthlyUnlock}
             stroke="#5986C5"
             strokeDasharray="5 5"
-            label={{ value: "Monthly unlock", fill: "#A5C1E9", fontSize: 10, position: "insideTopRight" }}
+            label={{ value: `Monthly unlock · ${formatXpl(monthlyUnlock)}`, fill: "#A5C1E9", fontSize: 10, position: "insideTopRight" }}
           />
           <ReferenceLine
             y={septemberCliff}
             stroke="#F27A7A"
             strokeDasharray="5 5"
-            label={{ value: "September cliff", fill: "#F6A2A2", fontSize: 10, position: "insideTopRight" }}
+            label={{ value: `One-time Sept. cliff · ${formatXpl(septemberCliff)}`, fill: "#F6A2A2", fontSize: 10, position: "insideTopRight" }}
           />
           <Area type="monotone" dataKey="lockedXpl" stroke="#569F8C" strokeWidth={2} fill="url(#xplFill)" />
           <ReferenceLine

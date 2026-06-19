@@ -14,7 +14,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { calculateResults, getSensitivityScenarios, getUserScenarios } from "@/lib/calculations";
+import {
+  calculateResults,
+  getAdoptionScenarios,
+  getSensitivityScenarios,
+} from "@/lib/calculations";
 import {
   DEFAULTS,
   PRICE_CHANGE_SCENARIOS,
@@ -34,6 +38,13 @@ type LockedXplSource = {
   totalXpl: number;
   blockNumber: number;
   fetchedAt: string;
+  sourceUrl: string;
+};
+type XplPriceSource = {
+  usdPrice: number;
+  lastUpdatedAt: string;
+  fetchedAt: string;
+  source: string;
   sourceUrl: string;
 };
 
@@ -110,25 +121,56 @@ function SourceStatus({ status, source }: {
   source: LockedXplSource | null;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line/80 bg-black/30 px-3 py-2.5 text-[10px] shadow-inset">
-      <span className="flex items-center gap-2 text-muted">
+    <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-line/60 pt-2 text-[9px]">
+      <span className="flex items-center gap-1.5 text-muted">
         <span className={cn(
           "h-1.5 w-1.5 rounded-full",
           status === "live" ? "bg-success" : status === "loading" ? "animate-pulse bg-warning" : "bg-danger",
         )} />
         {status === "live" && source
-          ? `${formatXpl(source.totalXpl)} XPL · block ${formatNumber(source.blockNumber)}`
+          ? `Live · block ${formatNumber(source.blockNumber)}`
           : status === "loading"
-            ? "Reading lock address…"
-            : `Fallback snapshot · ${formatXpl(DEFAULTS.currentLockedXpl)} XPL`}
+            ? "Reading on-chain…"
+            : "Fallback snapshot"}
       </span>
       <a
         href={source?.sourceUrl ?? LOCK_ADDRESS_URL}
         target="_blank"
         rel="noreferrer"
+        aria-label={`View lock address ${LOCK_ADDRESS} on PlasmaScan`}
         className="flex items-center gap-1 font-mono uppercase tracking-wide text-brand hover:text-white"
       >
-        {LOCK_ADDRESS.slice(0, 6)}…{LOCK_ADDRESS.slice(-4)}
+        Explorer
+        <ExternalLink className="h-3 w-3" />
+      </a>
+    </div>
+  );
+}
+
+function PriceStatus({ status, source }: {
+  status: "loading" | "live" | "fallback";
+  source: XplPriceSource | null;
+}) {
+  return (
+    <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 text-[9px]">
+      <span className="flex items-center gap-1.5 text-muted">
+        <span className={cn(
+          "h-1.5 w-1.5 rounded-full",
+          status === "live" ? "bg-success" : status === "loading" ? "animate-pulse bg-warning" : "bg-danger",
+        )} />
+        {status === "live" && source
+          ? `Live default · ${source.source}`
+          : status === "loading"
+            ? "Reading current price…"
+            : `Fallback default · ${formatUsdPrecise(DEFAULTS.currentXplPrice)}`}
+      </span>
+      <a
+        href={source?.sourceUrl ?? "https://www.coingecko.com/en/coins/plasma"}
+        target="_blank"
+        rel="noreferrer"
+        className="flex items-center gap-1 font-mono uppercase tracking-wide text-brand hover:text-white"
+      >
+        Price source
         <ExternalLink className="h-3 w-3" />
       </a>
     </div>
@@ -163,8 +205,11 @@ export function DecisionDashboard() {
   const [lockCountdown, setLockCountdown] = useState("30 days remaining");
   const [lockPriceHighlight, setLockPriceHighlight] = useState(false);
   const lockPriceRef = useRef<HTMLDivElement>(null);
+  const lockPriceEditedRef = useRef(false);
   const [lockedXplSource, setLockedXplSource] = useState<LockedXplSource | null>(null);
   const [sourceStatus, setSourceStatus] = useState<"loading" | "live" | "fallback">("loading");
+  const [xplPriceSource, setXplPriceSource] = useState<XplPriceSource | null>(null);
+  const [priceStatus, setPriceStatus] = useState<"loading" | "live" | "fallback">("loading");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -186,6 +231,34 @@ export function DecisionDashboard() {
   }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/xpl-price", { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Unable to load the current XPL price");
+        return (await response.json()) as XplPriceSource;
+      })
+      .then((source) => {
+        if (!Number.isFinite(source.usdPrice) || source.usdPrice <= 0) {
+          throw new Error("Invalid XPL price");
+        }
+        setXplPriceSource(source);
+        if (!lockPriceEditedRef.current) {
+          setAssumptions((current) => ({
+            ...current,
+            currentXplPrice: source.usdPrice,
+            futureXplPrice: source.usdPrice,
+          }));
+        }
+        setPriceStatus("live");
+      })
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        setPriceStatus("fallback");
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
     const updateCountdown = () => setLockCountdown(formatLockIncreaseCountdown(Date.now()));
     updateCountdown();
     const interval = window.setInterval(updateCountdown, 60_000);
@@ -196,7 +269,10 @@ export function DecisionDashboard() {
   const supplyLockAmountXpl = useFutureSupplyLock ? FUTURE_LOCK_AMOUNT_XPL : DEFAULTS.lockAmountXpl;
   const currentEquivalentUsers = assumptions.currentLockedXpl / supplyLockAmountXpl;
   const supplyScenarios = useMemo(
-    () => getUserScenarios({ ...assumptions, lockAmountXpl: supplyLockAmountXpl }, USER_SCENARIOS),
+    () => getAdoptionScenarios(
+      { ...assumptions, lockAmountXpl: supplyLockAmountXpl },
+      USER_SCENARIOS,
+    ),
     [assumptions, supplyLockAmountXpl],
   );
   const sensitivity = useMemo(
@@ -205,12 +281,14 @@ export function DecisionDashboard() {
   );
   const update = <K extends keyof Assumptions>(key: K, value: Assumptions[K]) =>
     setAssumptions((current) => ({ ...current, [key]: value }));
-  const updateLockPrice = (value: number) =>
+  const updateLockPrice = (value: number) => {
+    lockPriceEditedRef.current = true;
     setAssumptions((current) => ({
       ...current,
       currentXplPrice: value,
       futureXplPrice: value,
     }));
+  };
   const editLockPrice = () => {
     setInputView("lock");
     setLockPriceHighlight(false);
@@ -226,10 +304,16 @@ export function DecisionDashboard() {
   const hedgeShare = results.grossAnnualValue > 0 ? results.totalHedgeCost / results.grossAnnualValue : 0;
   const exposureReasoning = getExposureReasoning(assumptions, results.xplPriceChangePct);
 
-  const reset = () => setAssumptions({
-    ...DEFAULTS,
-    currentLockedXpl: lockedXplSource?.totalXpl ?? DEFAULTS.currentLockedXpl,
-  });
+  const reset = () => {
+    lockPriceEditedRef.current = false;
+    const currentXplPrice = xplPriceSource?.usdPrice ?? DEFAULTS.currentXplPrice;
+    setAssumptions({
+      ...DEFAULTS,
+      currentXplPrice,
+      futureXplPrice: currentXplPrice,
+      currentLockedXpl: lockedXplSource?.totalXpl ?? DEFAULTS.currentLockedXpl,
+    });
+  };
 
   const summary = `Platinum scenario:
 XPL price: ${formatUsdPrecise(assumptions.currentXplPrice)}
@@ -404,11 +488,12 @@ Verdict: ${results.verdict}`;
                         value={assumptions.currentXplPrice}
                         min={0.01}
                         max={1}
-                        step={0.01}
+                        step={0.0001}
                         prefix="$"
-                        hint="Use your actual decision cost or current market price."
+                        hint="Defaults to the current XPL/USD market price. Editing it also resets the 12-month price to the same value."
                         onChange={updateLockPrice}
                       />
+                      <PriceStatus status={priceStatus} source={xplPriceSource} />
                     </div>
                     <div className="mt-6 grid grid-cols-2 gap-3">
                       <div className="rounded-xl border border-line/80 bg-black/25 p-4 shadow-inset">
@@ -549,7 +634,7 @@ Verdict: ${results.verdict}`;
                       value={assumptions.futureXplPrice}
                       min={0.01}
                       max={2}
-                      step={0.01}
+                      step={0.0001}
                       prefix="$"
                       hint="This is separate from the price when you lock. It marks both the locked spot and short hedge at the end of the scenario."
                       onChange={(value) => update("futureXplPrice", value)}
@@ -702,14 +787,29 @@ Verdict: ${results.verdict}`;
                           className="scale-75"
                         />
                       </label>
-                      <SourceStatus status={sourceStatus} source={lockedXplSource} />
                     </div>
                   </div>
                   <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-                    <div className="rounded-lg border border-line/80 bg-black/20 p-3 shadow-inset"><div className="text-[9px] uppercase text-muted">Current locked</div><div className="mt-1 font-mono text-base font-semibold">{formatXpl(assumptions.currentLockedXpl)}</div></div>
-                    <div className="rounded-lg border border-line/80 bg-black/20 p-3 shadow-inset"><div className="text-[9px] uppercase text-muted">Equivalent users</div><div className="mt-1 font-mono text-base font-semibold text-warning">≈{formatNumber(Math.round(currentEquivalentUsers))}</div></div>
-                    <div className="rounded-lg border border-line/80 bg-black/20 p-3 shadow-inset"><div className="text-[9px] uppercase text-muted">Monthly unlock</div><div className="mt-1 font-mono text-base font-semibold text-brand">{formatPercent(results.percentOfMonthlyUnlockAbsorbed)}</div></div>
-                    <div className="rounded-lg border border-line/80 bg-black/20 p-3 shadow-inset"><div className="text-[9px] uppercase text-muted">Sept. cliff</div><div className="mt-1 font-mono text-base font-semibold">{formatPercent(results.percentOfSeptemberCliffAbsorbed)}</div></div>
+                    <div className="rounded-lg border border-line/80 bg-black/20 p-3 shadow-inset">
+                      <div className="text-[9px] uppercase text-muted">Current locked</div>
+                      <div className="mt-1 font-mono text-base font-semibold">{formatXpl(assumptions.currentLockedXpl)}</div>
+                      <SourceStatus status={sourceStatus} source={lockedXplSource} />
+                    </div>
+                    <div className="rounded-lg border border-line/80 bg-black/20 p-3 shadow-inset">
+                      <div className="text-[9px] uppercase text-muted">Equivalent users</div>
+                      <div className="mt-1 font-mono text-base font-semibold text-warning">≈{formatNumber(Math.round(currentEquivalentUsers))}</div>
+                      <div className="mt-1 text-[9px] leading-tight text-muted">At {formatXpl(supplyLockAmountXpl)} XPL per user</div>
+                    </div>
+                    <div className="rounded-lg border border-line/80 bg-black/20 p-3 shadow-inset">
+                      <div className="text-[9px] uppercase leading-tight text-muted">Monthly unlock coverage</div>
+                      <div className="mt-1 font-mono text-base font-semibold text-brand">{formatPercent(results.percentOfMonthlyUnlockAbsorbed)}</div>
+                      <div className="mt-1 text-[9px] leading-tight text-muted">{formatXpl(assumptions.currentLockedXpl)} ÷ {formatXpl(assumptions.monthlyEcosystemUnlockXpl)} recurring monthly</div>
+                    </div>
+                    <div className="rounded-lg border border-line/80 bg-black/20 p-3 shadow-inset">
+                      <div className="text-[9px] uppercase leading-tight text-muted">September cliff coverage</div>
+                      <div className="mt-1 font-mono text-base font-semibold">{formatPercent(results.percentOfSeptemberCliffAbsorbed)}</div>
+                      <div className="mt-1 text-[9px] leading-tight text-muted">{formatXpl(assumptions.currentLockedXpl)} ÷ {formatXpl(assumptions.septemberCliffXpl)} one-time cliff</div>
+                    </div>
                   </div>
                   <div className="rounded-xl border border-line/80 bg-black/25 p-2 shadow-inset sm:p-4">
                     <TokenomicsChart
