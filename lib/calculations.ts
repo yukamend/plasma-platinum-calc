@@ -1,4 +1,12 @@
 import type { Assumptions, Results, Verdict } from "@/types";
+import {
+  AI_CASHBACK_TIERS,
+  AIRLINE_PREMIUM_CAP,
+  AIRLINE_PREMIUM_RATE,
+  BASE_CASHBACK_TIERS,
+  calculateTieredCashback,
+  getMonthlySpendForAnnualCashback,
+} from "./cashback";
 
 const verdictCopy: Record<Verdict, string> = {
   "Likely not worth it": "This 12-month scenario produces too little value relative to the 100k XPL lock and its risks.",
@@ -23,31 +31,37 @@ export function calculateHedgedVerdict(value: number): Verdict {
 
 export function calculateResults(a: Assumptions): Results {
   const lockNotionalUsd = a.lockAmountXpl * a.currentXplPrice;
-  const annualEligibleSpend = a.monthlyEligibleSpend * 12;
-  const baseCashbackAnnual = Math.min(
-    annualEligibleSpend * a.baseCashbackRate,
-    a.baseCashbackAnnualCap,
-  );
-  const aiCreditAnnual = Math.min(a.monthlyAiSpend * 12, a.aiCreditAnnualCap);
-  const airlineCreditAnnual = Math.min(
-    a.monthlyAirlineSpend * 12 * 0.1,
-    a.airlineCreditAnnualCap,
-  );
+  const annualBaseSpend = a.monthlyEligibleSpend * 12;
+  const baseCashbackAnnual = calculateTieredCashback(
+    a.monthlyEligibleSpend,
+    BASE_CASHBACK_TIERS,
+  ) * 12;
+  const aiCashbackAnnual = calculateTieredCashback(
+    a.monthlyAiSpend,
+    AI_CASHBACK_TIERS,
+  ) * 12;
+  const airlinePremiumSpend = Math.min(Math.max(0, a.monthlyAirlineSpend), AIRLINE_PREMIUM_CAP);
+  const airlineBaseSpend = Math.max(0, a.monthlyAirlineSpend - AIRLINE_PREMIUM_CAP);
+  const airlineCashbackAnnual = (
+    airlinePremiumSpend * AIRLINE_PREMIUM_RATE +
+    calculateTieredCashback(airlineBaseSpend, BASE_CASHBACK_TIERS)
+  ) * 12;
   const subscriptionAnnual =
     (a.userUsesChatGPT ? a.chatgptAnnualValue : 0) +
     (a.userUsesClaude ? a.claudeAnnualValue : 0);
   const grossAnnualValue =
     baseCashbackAnnual +
-    aiCreditAnnual +
-    airlineCreditAnnual +
+    aiCashbackAnnual +
+    airlineCashbackAnnual +
     subscriptionAnnual +
     a.referralAnnualValue +
     a.otherAnnualValue -
     a.cardFeesAnnual;
   const benefitYield = lockNotionalUsd ? grossAnnualValue / lockNotionalUsd : 0;
-  const baseOnlyMonthlySpendNeededForTargetValue = a.baseCashbackRate
-    ? a.targetAnnualValue / a.baseCashbackRate / 12
-    : 0;
+  const baseOnlyMonthlySpendNeededForTargetValue = getMonthlySpendForAnnualCashback(
+    a.targetAnnualValue,
+    BASE_CASHBACK_TIERS,
+  );
 
   const hedgedNotionalUsd = a.hedgeEnabled ? lockNotionalUsd * (a.hedgePercent / 100) : 0;
   const annualFundingCost = hedgedNotionalUsd * a.fundingAprPaidByShort;
@@ -78,10 +92,10 @@ export function calculateResults(a: Assumptions): Results {
 
   return {
     lockNotionalUsd,
-    annualEligibleSpend,
+    annualBaseSpend,
     baseCashbackAnnual,
-    aiCreditAnnual,
-    airlineCreditAnnual,
+    aiCashbackAnnual,
+    airlineCashbackAnnual,
     subscriptionAnnual,
     grossAnnualValue,
     benefitYield,

@@ -409,22 +409,23 @@ Verdict: ${results.verdict}`;
                     />
                     <div className="space-y-7">
                       <SliderInput
-                        label="Eligible monthly spend"
+                        label="Base-category spend / month"
                         value={assumptions.monthlyEligibleSpend}
                         min={0}
-                        max={20_000}
+                        max={100_000}
+                        inputMax={null}
                         step={250}
                         prefix="$"
-                        hint="Spend that qualifies for base cashback."
+                        hint="Eligible spend outside the AI and airline categories. Those purchases use their own rates instead of stacking with base cashback."
                         onChange={(value) => update("monthlyEligibleSpend", value)}
                       />
                       <div className="rounded-xl border border-line/80 bg-black/25 p-4 shadow-inset">
                         <div className="mb-3 flex items-center justify-between">
                           <div>
-                            <div className="text-xs font-semibold text-[#dcefea]">Other benefits you use</div>
-                            <div className="mt-0.5 text-[10px] text-[#78938c]">Enter actual monthly spend, not the advertised cap.</div>
+                            <div className="text-xs font-semibold text-[#dcefea]">Category cashback &amp; benefits</div>
+                            <div className="mt-0.5 text-[10px] text-[#78938c]">Enter AI and airline spend separately. Their rates replace base cashback.</div>
                           </div>
-                          <div className="font-mono text-xs text-brand">{formatUsd(results.aiCreditAnnual + results.airlineCreditAnnual + results.subscriptionAnnual)}/yr</div>
+                          <div className="font-mono text-xs text-brand">{formatUsd(results.aiCashbackAnnual + results.airlineCashbackAnnual + results.subscriptionAnnual)}/yr</div>
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                           <AssumptionInput label="AI spend / month" value={assumptions.monthlyAiSpend} prefix="$" step={25} onChange={(value) => update("monthlyAiSpend", value)} />
@@ -441,12 +442,22 @@ Verdict: ${results.verdict}`;
                       </div>
                     </div>
 
-                    <Disclosure title="Benefit rates, caps & fees" open={spendAdvanced} onOpenChange={setSpendAdvanced}>
+                    <Disclosure title="Benefit tiers, values & fees" open={spendAdvanced} onOpenChange={setSpendAdvanced}>
+                      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+                        <div className="rounded-lg border border-line/80 bg-black/20 p-3 text-[10px] leading-relaxed text-muted">
+                          <div className="mb-1 font-semibold uppercase tracking-wide text-ink">Base · monthly</div>
+                          4% first $3K · 3% to $10K · 2% to $15K · 1% above
+                        </div>
+                        <div className="rounded-lg border border-line/80 bg-black/20 p-3 text-[10px] leading-relaxed text-muted">
+                          <div className="mb-1 font-semibold uppercase tracking-wide text-ink">AI · monthly</div>
+                          10% first $500 · 5% next $500 · 1% above
+                        </div>
+                        <div className="rounded-lg border border-line/80 bg-black/20 p-3 text-[10px] leading-relaxed text-muted">
+                          <div className="mb-1 font-semibold uppercase tracking-wide text-ink">Airline · monthly</div>
+                          10% first $500 · base tiers above
+                        </div>
+                      </div>
                       <div className="grid grid-cols-2 gap-3">
-                        <AssumptionInput label="Cashback rate" value={assumptions.baseCashbackRate * 100} suffix="%" step={0.1} onChange={(value) => update("baseCashbackRate", value / 100)} />
-                        <AssumptionInput label="Cashback cap" value={assumptions.baseCashbackAnnualCap} prefix="$" onChange={(value) => update("baseCashbackAnnualCap", value)} />
-                        <AssumptionInput label="AI annual cap" value={assumptions.aiCreditAnnualCap} prefix="$" onChange={(value) => update("aiCreditAnnualCap", value)} />
-                        <AssumptionInput label="Airline annual cap" value={assumptions.airlineCreditAnnualCap} prefix="$" onChange={(value) => update("airlineCreditAnnualCap", value)} />
                         <AssumptionInput label="ChatGPT value" value={assumptions.chatgptAnnualValue} prefix="$" onChange={(value) => update("chatgptAnnualValue", value)} />
                         <AssumptionInput label="Claude value" value={assumptions.claudeAnnualValue} prefix="$" onChange={(value) => update("claudeAnnualValue", value)} />
                         <AssumptionInput label="Referral value" value={assumptions.referralAnnualValue} prefix="$" onChange={(value) => update("referralAnnualValue", value)} />
@@ -719,9 +730,9 @@ Verdict: ${results.verdict}`;
             {detailView === "value" ? (
               <div className="grid gap-5 lg:grid-cols-[1fr_360px]">
                 <Card className="px-5 py-2 sm:px-6">
-                  <BenefitLine label="Base cashback" note={`${formatPercent(assumptions.baseCashbackRate)} on ${formatUsd(results.annualEligibleSpend)} eligible spend`} value={results.baseCashbackAnnual} total={results.grossAnnualValue} />
-                  <BenefitLine label="AI credits" note={`Reimbursed actual use, capped at ${formatUsd(assumptions.aiCreditAnnualCap)}`} value={results.aiCreditAnnual} total={results.grossAnnualValue} />
-                  <BenefitLine label="Airline credit" note={`10% back, capped at ${formatUsd(assumptions.airlineCreditAnnualCap)}`} value={results.airlineCreditAnnual} total={results.grossAnnualValue} />
+                  <BenefitLine label="Base cashback" note={`Marginal monthly tiers from 4% to 1% on ${formatUsd(results.annualBaseSpend)} base-category spend`} value={results.baseCashbackAnnual} total={results.grossAnnualValue} />
+                  <BenefitLine label="AI cashback" note="10% first $500 · 5% next $500 · 1% above, replacing base" value={results.aiCashbackAnnual} total={results.grossAnnualValue} />
+                  <BenefitLine label="Airline cashback" note="10% first $500 · base tiers above, replacing base" value={results.airlineCashbackAnnual} total={results.grossAnnualValue} />
                   <BenefitLine label="Subscriptions" note="Only services you already use" value={results.subscriptionAnnual} total={results.grossAnnualValue} />
                   <BenefitLine label="Other, referrals & fees" note="Net of annual card fees" value={assumptions.referralAnnualValue + assumptions.otherAnnualValue - assumptions.cardFeesAnnual} total={results.grossAnnualValue} />
                 </Card>
@@ -729,9 +740,9 @@ Verdict: ${results.verdict}`;
                   <Card className="p-5">
                     <div className="text-[9px] uppercase tracking-[0.14em] text-muted">Cashback-only target</div>
                     <div className="mt-2 font-mono text-2xl font-semibold text-brand">{formatUsd(results.baseOnlyMonthlySpendNeededForTargetValue)}<span className="text-xs text-muted"> / month</span></div>
-                    <p className="mt-2 text-xs leading-relaxed text-muted">Eligible spend needed to generate {formatUsd(assumptions.targetAnnualValue)} annually from base cashback alone.</p>
+                    <p className="mt-2 text-xs leading-relaxed text-muted">Base-category spend needed to generate {formatUsd(assumptions.targetAnnualValue)} annually using the marginal monthly tiers.</p>
                   </Card>
-                  <RiskNote tone="info">AI credits only create value when they offset real AI spend. Subscription value counts only when it replaces an expense.</RiskNote>
+                  <RiskNote tone="info">AI and airline cashback replace base cashback for those purchases; they do not stack. Subscription value counts only when it replaces an expense.</RiskNote>
                 </div>
               </div>
             ) : null}

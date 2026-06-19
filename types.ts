@@ -8,10 +8,6 @@ export type Assumptions = {
   septemberCliffXpl: number;
   publicSaleUnlockXpl: number | null;
   totalSupplyXpl: number;
-  baseCashbackRate: number;
-  baseCashbackAnnualCap: number;
-  aiCreditAnnualCap: number;
-  airlineCreditAnnualCap: number;
   chatgptAnnualValue: number;
   claudeAnnualValue: number;
   referralAnnualValue: number;
@@ -36,10 +32,10 @@ export type Verdict = "Likely not worth it" | "Borderline" | "Interesting" | "St
 
 export type Results = {
   lockNotionalUsd: number;
-  annualEligibleSpend: number;
+  annualBaseSpend: number;
   baseCashbackAnnual: number;
-  aiCreditAnnual: number;
-  airlineCreditAnnual: number;
+  aiCashbackAnnual: number;
+  airlineCashbackAnnual: number;
   subscriptionAnnual: number;
   grossAnnualValue: number;
   benefitYield: number;

@@ -7,6 +7,7 @@ type SliderInputProps = {
   value: number;
   min: number;
   max: number;
+  inputMax?: number | null;
   step: number;
   onChange: (value: number) => void;
   prefix?: string;
@@ -27,6 +28,7 @@ export function SliderInput({
   value,
   min,
   max,
+  inputMax,
   step,
   onChange,
   prefix = "",
@@ -64,7 +66,7 @@ export function SliderInput({
                 type="number"
                 value={exactValue}
                 min={min}
-                max={max}
+                max={inputMax === null ? undefined : inputMax ?? max}
                 step={step}
                 disabled={disabled}
                 onChange={(event) => onChange(Number(event.target.value))}

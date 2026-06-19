@@ -4,7 +4,7 @@ A decision dashboard for evaluating Plasma One Platinum economics. It models car
 
 ## Features
 
-- Annual card-value model based on eligible spend and benefits actually used
+- Annual card-value model with marginal monthly base, AI, and airline cashback tiers
 - XPL lock cost and benefit-yield calculations
 - Optional perpetual-futures hedge and carry-cost estimates
 - Bullish, flat, and bearish 12-month outcome scenarios
