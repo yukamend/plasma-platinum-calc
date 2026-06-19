@@ -194,6 +194,7 @@ export function DecisionDashboard() {
 
   const results = useMemo(() => calculateResults(assumptions), [assumptions]);
   const supplyLockAmountXpl = useFutureSupplyLock ? FUTURE_LOCK_AMOUNT_XPL : DEFAULTS.lockAmountXpl;
+  const currentEquivalentUsers = assumptions.currentLockedXpl / supplyLockAmountXpl;
   const supplyScenarios = useMemo(
     () => getUserScenarios({ ...assumptions, lockAmountXpl: supplyLockAmountXpl }, USER_SCENARIOS),
     [assumptions, supplyLockAmountXpl],
@@ -704,12 +705,21 @@ Verdict: ${results.verdict}`;
                       <SourceStatus status={sourceStatus} source={lockedXplSource} />
                     </div>
                   </div>
-                  <div className="mb-5 grid grid-cols-3 gap-3">
+                  <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
                     <div className="rounded-lg border border-line/80 bg-black/20 p-3 shadow-inset"><div className="text-[9px] uppercase text-muted">Current locked</div><div className="mt-1 font-mono text-base font-semibold">{formatXpl(assumptions.currentLockedXpl)}</div></div>
+                    <div className="rounded-lg border border-line/80 bg-black/20 p-3 shadow-inset"><div className="text-[9px] uppercase text-muted">Equivalent users</div><div className="mt-1 font-mono text-base font-semibold text-warning">≈{formatNumber(Math.round(currentEquivalentUsers))}</div></div>
                     <div className="rounded-lg border border-line/80 bg-black/20 p-3 shadow-inset"><div className="text-[9px] uppercase text-muted">Monthly unlock</div><div className="mt-1 font-mono text-base font-semibold text-brand">{formatPercent(results.percentOfMonthlyUnlockAbsorbed)}</div></div>
                     <div className="rounded-lg border border-line/80 bg-black/20 p-3 shadow-inset"><div className="text-[9px] uppercase text-muted">Sept. cliff</div><div className="mt-1 font-mono text-base font-semibold">{formatPercent(results.percentOfSeptemberCliffAbsorbed)}</div></div>
                   </div>
-                  <div className="rounded-xl border border-line/80 bg-black/25 p-2 shadow-inset sm:p-4"><TokenomicsChart data={supplyScenarios} monthlyUnlock={assumptions.monthlyEcosystemUnlockXpl} septemberCliff={assumptions.septemberCliffXpl} /></div>
+                  <div className="rounded-xl border border-line/80 bg-black/25 p-2 shadow-inset sm:p-4">
+                    <TokenomicsChart
+                      data={supplyScenarios}
+                      monthlyUnlock={assumptions.monthlyEcosystemUnlockXpl}
+                      septemberCliff={assumptions.septemberCliffXpl}
+                      currentEquivalentUsers={currentEquivalentUsers}
+                      currentLockedXpl={assumptions.currentLockedXpl}
+                    />
+                  </div>
                 </Card>
                 <Card className="overflow-hidden"><div className="px-5 pb-2 pt-5"><h3 className="text-sm font-semibold">Adoption scenarios</h3></div><ScenarioTable rows={supplyScenarios} /></Card>
                 <div className="grid gap-3 lg:grid-cols-2">
