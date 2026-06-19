@@ -15,6 +15,7 @@ export const DEFAULTS: Assumptions = {
   referralAnnualValue: 0,
   otherAnnualValue: 0,
   cardFeesAnnual: 0,
+  cardSpendInUsd: true,
   monthlyEligibleSpend: 6_000,
   monthlyAiSpend: 0,
   monthlyAirlineSpend: 0,

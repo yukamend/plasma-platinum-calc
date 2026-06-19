@@ -24,6 +24,7 @@ describe("Platinum calculations", () => {
     const result = calculateResults(DEFAULTS);
     expect(result.lockNotionalUsd).toBe(10_000);
     expect(result.baseCashbackAnnual).toBe(2_520);
+    expect(result.annualForeignExchangeFees).toBe(0);
     expect(result.grossAnnualValue).toBe(3_020);
     expect(result.totalHedgeCost).toBe(0);
     expect(result.netAnnualValueHedged).toBe(3_020);
@@ -31,6 +32,19 @@ describe("Platinum calculations", () => {
     expect(result.shortHedgePnl).toBe(0);
     expect(result.totalScenarioOutcome).toBe(3_020);
     expect(result.verdict).toBe("Borderline");
+  });
+
+  it("subtracts a 1% fee from all non-USD card spending", () => {
+    const result = calculateResults({
+      ...DEFAULTS,
+      cardSpendInUsd: false,
+      monthlyEligibleSpend: 6_000,
+      monthlyAiSpend: 500,
+      monthlyAirlineSpend: 500,
+    });
+
+    expect(result.annualForeignExchangeFees).toBe(840);
+    expect(result.grossAnnualValue).toBe(3_380);
   });
 
   it("treats negative funding as a benefit", () => {

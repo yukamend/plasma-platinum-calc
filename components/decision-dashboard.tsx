@@ -18,6 +18,7 @@ import {
   calculateResults,
   getAdoptionScenarios,
   getSensitivityScenarios,
+  NON_USD_CARD_FEE_RATE,
 } from "@/lib/calculations";
 import {
   DEFAULTS,
@@ -320,6 +321,8 @@ XPL price: ${formatUsdPrecise(assumptions.currentXplPrice)}
 Future XPL price: ${formatUsdPrecise(assumptions.futureXplPrice)}
 Lock notional: ${formatUsd(results.lockNotionalUsd)}
 Monthly eligible spend: ${formatUsd(assumptions.monthlyEligibleSpend)}
+Card spending currency: ${assumptions.cardSpendInUsd ? "USD" : "Non-USD"}
+Estimated annual non-USD fee: ${formatUsd(results.annualForeignExchangeFees)}
 Gross annual card value: ${formatUsd(results.grossAnnualValue)}
 Hedge: ${assumptions.hedgeEnabled ? `${assumptions.hedgePercent}%` : "Off"}
 Estimated annual hedge cost: ${formatUsd(results.totalHedgeCost)}
@@ -408,17 +411,34 @@ Verdict: ${results.verdict}`;
                       label="gross / year"
                     />
                     <div className="space-y-7">
-                      <SliderInput
-                        label="Base-category spend / month"
-                        value={assumptions.monthlyEligibleSpend}
-                        min={0}
-                        max={100_000}
-                        inputMax={null}
-                        step={250}
-                        prefix="$"
-                        hint="Eligible spend outside the AI and airline categories. Those purchases use their own rates instead of stacking with base cashback."
-                        onChange={(value) => update("monthlyEligibleSpend", value)}
-                      />
+                      <div className="space-y-3">
+                        <SliderInput
+                          label="Base-category spend / month"
+                          value={assumptions.monthlyEligibleSpend}
+                          min={0}
+                          max={100_000}
+                          inputMax={null}
+                          step={250}
+                          prefix="$"
+                          hint="Eligible spend outside the AI and airline categories. Those purchases use their own rates instead of stacking with base cashback."
+                          onChange={(value) => update("monthlyEligibleSpend", value)}
+                        />
+                        <div className="flex items-center justify-between gap-3 border-t border-line/60 pt-3">
+                          <div className="text-[10px] font-medium uppercase tracking-[0.1em] text-[#78938c]">Spend currency</div>
+                          <div className="flex items-center gap-2">
+                            <span className={cn("text-[11px] font-medium", assumptions.cardSpendInUsd ? "text-white" : "text-[#607c74]")}>USD</span>
+                            <Switch
+                              aria-label="Use non-USD card spending"
+                              className="scale-75"
+                              checked={!assumptions.cardSpendInUsd}
+                              onCheckedChange={(nonUsd) => update("cardSpendInUsd", !nonUsd)}
+                            />
+                            <span className={cn("whitespace-nowrap text-[11px] font-medium", assumptions.cardSpendInUsd ? "text-[#607c74]" : "text-white")}>
+                              Non-USD <span className="font-mono text-[9px] text-warning">(+{formatPercent(NON_USD_CARD_FEE_RATE)} fee)</span>
+                            </span>
+                          </div>
+                        </div>
+                      </div>
                       <div className="rounded-xl border border-line/80 bg-black/25 p-4 shadow-inset">
                         <div className="mb-3 flex items-center justify-between">
                           <div>
@@ -734,14 +754,10 @@ Verdict: ${results.verdict}`;
                   <BenefitLine label="AI cashback" note="10% first $500 · 5% next $500 · 1% above, replacing base" value={results.aiCashbackAnnual} total={results.grossAnnualValue} />
                   <BenefitLine label="Airline cashback" note="10% first $500 · base tiers above, replacing base" value={results.airlineCashbackAnnual} total={results.grossAnnualValue} />
                   <BenefitLine label="Subscriptions" note="Only services you already use" value={results.subscriptionAnnual} total={results.grossAnnualValue} />
+                  <BenefitLine label="Non-USD Visa fee" note={`${formatPercent(NON_USD_CARD_FEE_RATE)} of card spend when purchases are not in USD`} value={-results.annualForeignExchangeFees} total={results.grossAnnualValue} />
                   <BenefitLine label="Other, referrals & fees" note="Net of annual card fees" value={assumptions.referralAnnualValue + assumptions.otherAnnualValue - assumptions.cardFeesAnnual} total={results.grossAnnualValue} />
                 </Card>
                 <div className="space-y-3">
-                  <Card className="p-5">
-                    <div className="text-[9px] uppercase tracking-[0.14em] text-muted">Cashback-only target</div>
-                    <div className="mt-2 font-mono text-2xl font-semibold text-brand">{formatUsd(results.baseOnlyMonthlySpendNeededForTargetValue)}<span className="text-xs text-muted"> / month</span></div>
-                    <p className="mt-2 text-xs leading-relaxed text-muted">Base-category spend needed to generate {formatUsd(assumptions.targetAnnualValue)} annually using the marginal monthly tiers.</p>
-                  </Card>
                   <RiskNote tone="info">AI and airline cashback replace base cashback for those purchases; they do not stack. Subscription value counts only when it replaces an expense.</RiskNote>
                 </div>
               </div>

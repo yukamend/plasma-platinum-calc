@@ -13,6 +13,7 @@ export type Assumptions = {
   referralAnnualValue: number;
   otherAnnualValue: number;
   cardFeesAnnual: number;
+  cardSpendInUsd: boolean;
   monthlyEligibleSpend: number;
   monthlyAiSpend: number;
   monthlyAirlineSpend: number;
@@ -37,6 +38,7 @@ export type Results = {
   aiCashbackAnnual: number;
   airlineCashbackAnnual: number;
   subscriptionAnnual: number;
+  annualForeignExchangeFees: number;
   grossAnnualValue: number;
   benefitYield: number;
   baseOnlyMonthlySpendNeededForTargetValue: number;

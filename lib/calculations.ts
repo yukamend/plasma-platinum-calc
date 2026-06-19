@@ -15,6 +15,8 @@ const verdictCopy: Record<Verdict, string> = {
   "Strong setup": "This scenario leaves substantial room for carry, execution, and token risk.",
 };
 
+export const NON_USD_CARD_FEE_RATE = 0.01;
+
 export function calculateVerdict(value: number): Verdict {
   if (value < 1_500) return "Likely not worth it";
   if (value < 3_500) return "Borderline";
@@ -49,6 +51,14 @@ export function calculateResults(a: Assumptions): Results {
   const subscriptionAnnual =
     (a.userUsesChatGPT ? a.chatgptAnnualValue : 0) +
     (a.userUsesClaude ? a.claudeAnnualValue : 0);
+  const annualCardSpend = (
+    a.monthlyEligibleSpend +
+    a.monthlyAiSpend +
+    a.monthlyAirlineSpend
+  ) * 12;
+  const annualForeignExchangeFees = a.cardSpendInUsd
+    ? 0
+    : annualCardSpend * NON_USD_CARD_FEE_RATE;
   const grossAnnualValue =
     baseCashbackAnnual +
     aiCashbackAnnual +
@@ -56,7 +66,8 @@ export function calculateResults(a: Assumptions): Results {
     subscriptionAnnual +
     a.referralAnnualValue +
     a.otherAnnualValue -
-    a.cardFeesAnnual;
+    a.cardFeesAnnual -
+    annualForeignExchangeFees;
   const benefitYield = lockNotionalUsd ? grossAnnualValue / lockNotionalUsd : 0;
   const baseOnlyMonthlySpendNeededForTargetValue = getMonthlySpendForAnnualCashback(
     a.targetAnnualValue,
@@ -97,6 +108,7 @@ export function calculateResults(a: Assumptions): Results {
     aiCashbackAnnual,
     airlineCashbackAnnual,
     subscriptionAnnual,
+    annualForeignExchangeFees,
     grossAnnualValue,
     benefitYield,
     baseOnlyMonthlySpendNeededForTargetValue,
