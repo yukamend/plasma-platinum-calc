@@ -14,7 +14,6 @@ export const DEFAULTS: Assumptions = {
   claudeAnnualValue: 250,
   referralAnnualValue: 0,
   otherAnnualValue: 0,
-  cardFeesAnnual: 0,
   cardSpendInUsd: true,
   monthlyEligibleSpend: 6_000,
   monthlyAiSpend: 0,
@@ -28,7 +27,6 @@ export const DEFAULTS: Assumptions = {
   marginAprCost: 0,
   hedgeLeverage: 2,
   extraRiskBuffer: 0,
-  targetAnnualValue: 3_000,
 };
 
 export const USER_SCENARIOS = [260, 500, 1_000, 2_500, 5_000, 10_000];

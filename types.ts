@@ -12,7 +12,6 @@ export type Assumptions = {
   claudeAnnualValue: number;
   referralAnnualValue: number;
   otherAnnualValue: number;
-  cardFeesAnnual: number;
   cardSpendInUsd: boolean;
   monthlyEligibleSpend: number;
   monthlyAiSpend: number;
@@ -26,7 +25,6 @@ export type Assumptions = {
   marginAprCost: number;
   hedgeLeverage: number;
   extraRiskBuffer: number;
-  targetAnnualValue: number;
 };
 
 export type Verdict = "Likely not worth it" | "Borderline" | "Interesting" | "Strong setup";
@@ -41,7 +39,6 @@ export type Results = {
   annualForeignExchangeFees: number;
   grossAnnualValue: number;
   benefitYield: number;
-  baseOnlyMonthlySpendNeededForTargetValue: number;
   hedgedNotionalUsd: number;
   annualFundingCost: number;
   tradingFeesAnnual: number;

@@ -35,24 +35,3 @@ export function calculateTieredCashback(monthlySpend: number, tiers: CashbackTie
 
   return cashback;
 }
-
-export function getMonthlySpendForAnnualCashback(annualTarget: number, tiers: CashbackTier[]) {
-  let remainingMonthlyCashback = Math.max(0, annualTarget) / 12;
-  let previousCap = 0;
-  let monthlySpend = 0;
-
-  for (const tier of tiers) {
-    if (remainingMonthlyCashback <= 0) break;
-    const bandWidth = tier.upTo === null ? Number.POSITIVE_INFINITY : Math.max(0, tier.upTo - previousCap);
-    const bandCashback = bandWidth * tier.rate;
-    if (remainingMonthlyCashback <= bandCashback) {
-      monthlySpend += remainingMonthlyCashback / tier.rate;
-      return monthlySpend;
-    }
-    monthlySpend += bandWidth;
-    remainingMonthlyCashback -= bandCashback;
-    if (tier.upTo !== null) previousCap = tier.upTo;
-  }
-
-  return monthlySpend;
-}

@@ -482,8 +482,6 @@ Verdict: ${results.verdict}`;
                         <AssumptionInput label="Claude value" value={assumptions.claudeAnnualValue} prefix="$" onChange={(value) => update("claudeAnnualValue", value)} />
                         <AssumptionInput label="Referral value" value={assumptions.referralAnnualValue} prefix="$" onChange={(value) => update("referralAnnualValue", value)} />
                         <AssumptionInput label="Other value" value={assumptions.otherAnnualValue} prefix="$" onChange={(value) => update("otherAnnualValue", value)} />
-                        <AssumptionInput label="Annual card fees" value={assumptions.cardFeesAnnual} prefix="$" onChange={(value) => update("cardFeesAnnual", value)} />
-                        <AssumptionInput label="Target value" value={assumptions.targetAnnualValue} prefix="$" onChange={(value) => update("targetAnnualValue", value)} />
                       </div>
                     </Disclosure>
                   </div>
@@ -755,7 +753,7 @@ Verdict: ${results.verdict}`;
                   <BenefitLine label="Airline cashback" note="10% first $500 · base tiers above, replacing base" value={results.airlineCashbackAnnual} total={results.grossAnnualValue} />
                   <BenefitLine label="Subscriptions" note="Only services you already use" value={results.subscriptionAnnual} total={results.grossAnnualValue} />
                   <BenefitLine label="Non-USD Visa fee" note={`${formatPercent(NON_USD_CARD_FEE_RATE)} of card spend when purchases are not in USD`} value={-results.annualForeignExchangeFees} total={results.grossAnnualValue} />
-                  <BenefitLine label="Other, referrals & fees" note="Net of annual card fees" value={assumptions.referralAnnualValue + assumptions.otherAnnualValue - assumptions.cardFeesAnnual} total={results.grossAnnualValue} />
+                  <BenefitLine label="Other & referrals" note="Additional annual value" value={assumptions.referralAnnualValue + assumptions.otherAnnualValue} total={results.grossAnnualValue} />
                 </Card>
                 <div className="space-y-3">
                   <RiskNote tone="info">AI and airline cashback replace base cashback for those purchases; they do not stack. Subscription value counts only when it replaces an expense.</RiskNote>

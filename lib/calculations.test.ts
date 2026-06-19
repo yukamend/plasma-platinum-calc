@@ -12,7 +12,6 @@ import {
   AI_CASHBACK_TIERS,
   BASE_CASHBACK_TIERS,
   calculateTieredCashback,
-  getMonthlySpendForAnnualCashback,
 } from "./cashback";
 import { parseCoinGeckoXplPrice } from "./market";
 import { encodeBalanceOf, hexWeiToNumber } from "./onchain";
@@ -144,7 +143,6 @@ describe("Platinum calculations", () => {
     expect(result.baseCashbackAnnual).toBe(0);
     expect(result.aiCashbackAnnual).toBe(960);
     expect(result.airlineCashbackAnnual).toBe(840);
-    expect(getMonthlySpendForAnnualCashback(3_000, BASE_CASHBACK_TIERS)).toBeCloseTo(7_333.33, 2);
   });
 
   it("builds tokenomics and sensitivity scenarios", () => {

@@ -5,7 +5,6 @@ import {
   AIRLINE_PREMIUM_RATE,
   BASE_CASHBACK_TIERS,
   calculateTieredCashback,
-  getMonthlySpendForAnnualCashback,
 } from "./cashback";
 
 const verdictCopy: Record<Verdict, string> = {
@@ -66,13 +65,8 @@ export function calculateResults(a: Assumptions): Results {
     subscriptionAnnual +
     a.referralAnnualValue +
     a.otherAnnualValue -
-    a.cardFeesAnnual -
     annualForeignExchangeFees;
   const benefitYield = lockNotionalUsd ? grossAnnualValue / lockNotionalUsd : 0;
-  const baseOnlyMonthlySpendNeededForTargetValue = getMonthlySpendForAnnualCashback(
-    a.targetAnnualValue,
-    BASE_CASHBACK_TIERS,
-  );
 
   const hedgedNotionalUsd = a.hedgeEnabled ? lockNotionalUsd * (a.hedgePercent / 100) : 0;
   const annualFundingCost = hedgedNotionalUsd * a.fundingAprPaidByShort;
@@ -111,7 +105,6 @@ export function calculateResults(a: Assumptions): Results {
     annualForeignExchangeFees,
     grossAnnualValue,
     benefitYield,
-    baseOnlyMonthlySpendNeededForTargetValue,
     hedgedNotionalUsd,
     annualFundingCost,
     tradingFeesAnnual,
