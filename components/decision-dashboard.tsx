@@ -69,6 +69,8 @@ const plasmaOneAccessCodes = [
   "X3LNCN",
 ];
 
+const PLASMA_ONE_APP_STORE_URL = "https://apps.apple.com/us/app/plasma-one-stablecoin-card/id6759033493";
+
 const formatSignedUsd = (value: number) => value > 0 ? `+${formatUsd(value)}` : formatUsd(value);
 
 function PanelHeading({ step, title, body, value, label }: {
@@ -212,6 +214,7 @@ export function DecisionDashboard() {
   const [inputView, setInputView] = useState<InputView>("spend");
   const [detailView, setDetailView] = useState<DetailView>("value");
   const [copiedAccessCode, setCopiedAccessCode] = useState<string | null>(null);
+  const [accessCodesOpen, setAccessCodesOpen] = useState(true);
   const [spendAdvanced, setSpendAdvanced] = useState(false);
   const [lockAdvanced, setLockAdvanced] = useState(false);
   const [hedgeAdvanced, setHedgeAdvanced] = useState(false);
@@ -378,11 +381,15 @@ Verdict: ${results.verdict}`;
             </div>
           </header>
 
-          <section
-            aria-labelledby="plasma-one-access-codes"
+          <Collapsible.Root
+            open={accessCodesOpen}
+            onOpenChange={setAccessCodesOpen}
             className="mt-5 overflow-hidden rounded-xl border border-brand/35 bg-[#081b16] shadow-depth"
           >
-            <div className="border-b border-brand/15 bg-gradient-to-r from-plasma/20 via-brand-strong/10 to-transparent px-4 py-4 sm:px-5">
+            <div className={cn(
+              "bg-gradient-to-r from-plasma/20 via-brand-strong/10 to-transparent px-4 py-4 sm:px-5",
+              accessCodesOpen && "border-b border-brand/15",
+            )}>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <div className="font-mono text-[9px] uppercase tracking-[0.16em] text-brand">Plasma One access</div>
@@ -393,38 +400,61 @@ Verdict: ${results.verdict}`;
                     Share these Plasma One access codes individually. Each code can be redeemed once.
                   </p>
                 </div>
-                <div className="shrink-0 rounded-full border border-warning/35 bg-warning/10 px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-warning">
-                  One-time use only
+                <div className="flex shrink-0 items-center gap-2">
+                  <a
+                    href={PLASMA_ONE_APP_STORE_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex h-8 items-center gap-1.5 rounded-full border border-brand/20 bg-black/15 px-3 text-[11px] font-medium text-[#a9beb8] transition-colors hover:border-brand/45 hover:bg-brand/[0.08] hover:text-white"
+                    aria-label="Download Plasma One on the App Store"
+                  >
+                    App Store
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                  <div className="rounded-full border border-warning/35 bg-warning/10 px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-warning">
+                    One-time use only
+                  </div>
+                  <Collapsible.Trigger asChild>
+                    <button
+                      type="button"
+                      className="flex h-8 w-8 items-center justify-center rounded-full border border-brand/25 bg-black/20 text-brand transition-colors hover:border-brand/45 hover:bg-brand/[0.08] hover:text-white"
+                      aria-label={accessCodesOpen ? "Collapse invite codes" : "Expand invite codes"}
+                    >
+                      <ChevronDown className={cn("h-4 w-4 transition-transform", accessCodesOpen && "rotate-180")} />
+                    </button>
+                  </Collapsible.Trigger>
                 </div>
               </div>
             </div>
-            <div className="grid gap-2 p-4 sm:grid-cols-2 sm:p-5 md:grid-cols-5">
-              {plasmaOneAccessCodes.map((code) => {
-                const copied = copiedAccessCode === code;
-                return (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => copyAccessCode(code)}
-                    className={cn(
-                      "group flex min-h-12 items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors",
-                      copied
-                        ? "border-success/45 bg-success/15 text-success"
-                        : "border-line/80 bg-black/25 text-white hover:border-brand/45 hover:bg-brand/[0.08]",
-                    )}
-                    aria-label={`Copy Plasma One access code ${code}`}
-                  >
-                    <span className="font-mono text-lg font-semibold tracking-[0.14em]">{code}</span>
-                    {copied ? (
-                      <Check className="h-4 w-4 shrink-0" />
-                    ) : (
-                      <Copy className="h-4 w-4 shrink-0 text-brand opacity-80 group-hover:opacity-100" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
+            <Collapsible.Content>
+              <div className="grid gap-2 p-4 sm:grid-cols-2 sm:p-5 md:grid-cols-5">
+                {plasmaOneAccessCodes.map((code) => {
+                  const copied = copiedAccessCode === code;
+                  return (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => copyAccessCode(code)}
+                      className={cn(
+                        "group flex min-h-12 items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors",
+                        copied
+                          ? "border-success/45 bg-success/15 text-success"
+                          : "border-line/80 bg-black/25 text-white hover:border-brand/45 hover:bg-brand/[0.08]",
+                      )}
+                      aria-label={`Copy Plasma One access code ${code}`}
+                    >
+                      <span className="font-mono text-lg font-semibold tracking-[0.14em]">{code}</span>
+                      {copied ? (
+                        <Check className="h-4 w-4 shrink-0" />
+                      ) : (
+                        <Copy className="h-4 w-4 shrink-0 text-brand opacity-80 group-hover:opacity-100" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </Collapsible.Content>
+          </Collapsible.Root>
 
           <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.02fr)_minmax(420px,.98fr)]">
             <section className="min-w-0">
