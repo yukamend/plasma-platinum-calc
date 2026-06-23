@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as Collapsible from "@radix-ui/react-collapsible";
-import { ChevronDown, Clock3, ExternalLink, RefreshCcw } from "lucide-react";
+import { Check, ChevronDown, Clock3, Copy, ExternalLink, RefreshCcw } from "lucide-react";
 import { AssumptionInput } from "@/components/assumption-input";
 import { ExportSummaryButton } from "@/components/export-summary-button";
 import { RiskNote } from "@/components/risk-note";
@@ -55,6 +55,19 @@ const verdictTone: Record<Verdict, string> = {
   Interesting: "border-success/30 bg-success/10 text-success",
   "Strong setup": "border-success/30 bg-success/10 text-success",
 };
+
+const plasmaOneAccessCodes = [
+  "MM8956",
+  "MN4TMR",
+  "XN584G",
+  "D2V5GE",
+  "ADWTDN",
+  "TDRXEM",
+  "JH3KC7",
+  "5Q2RVG",
+  "Y4GLJM",
+  "X3LNCN",
+];
 
 const formatSignedUsd = (value: number) => value > 0 ? `+${formatUsd(value)}` : formatUsd(value);
 
@@ -198,6 +211,7 @@ export function DecisionDashboard() {
   const [assumptions, setAssumptions] = useState<Assumptions>(DEFAULTS);
   const [inputView, setInputView] = useState<InputView>("spend");
   const [detailView, setDetailView] = useState<DetailView>("value");
+  const [copiedAccessCode, setCopiedAccessCode] = useState<string | null>(null);
   const [spendAdvanced, setSpendAdvanced] = useState(false);
   const [lockAdvanced, setLockAdvanced] = useState(false);
   const [hedgeAdvanced, setHedgeAdvanced] = useState(false);
@@ -301,6 +315,15 @@ export function DecisionDashboard() {
       lockPriceRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 50);
   };
+  const copyAccessCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedAccessCode(code);
+      window.setTimeout(() => setCopiedAccessCode((current) => current === code ? null : current), 1_600);
+    } catch {
+      setCopiedAccessCode(null);
+    }
+  };
   const netValue = assumptions.hedgeEnabled ? results.netAnnualValueHedged : results.grossAnnualValue;
   const hedgeShare = results.grossAnnualValue > 0 ? results.totalHedgeCost / results.grossAnnualValue : 0;
   const exposureReasoning = getExposureReasoning(assumptions, results.xplPriceChangePct);
@@ -354,6 +377,54 @@ Verdict: ${results.verdict}`;
               <ExportSummaryButton summary={summary} />
             </div>
           </header>
+
+          <section
+            aria-labelledby="plasma-one-access-codes"
+            className="mt-5 overflow-hidden rounded-xl border border-brand/35 bg-[#081b16] shadow-depth"
+          >
+            <div className="border-b border-brand/15 bg-gradient-to-r from-plasma/20 via-brand-strong/10 to-transparent px-4 py-4 sm:px-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <div className="font-mono text-[9px] uppercase tracking-[0.16em] text-brand">Plasma One access</div>
+                  <h2 id="plasma-one-access-codes" className="mt-1 text-xl font-semibold tracking-[-0.03em] text-white">
+                    One-time invite codes
+                  </h2>
+                  <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[#b8cbc5]">
+                    Share these Plasma One access codes individually. Each code can be redeemed once.
+                  </p>
+                </div>
+                <div className="shrink-0 rounded-full border border-warning/35 bg-warning/10 px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-warning">
+                  One-time use only
+                </div>
+              </div>
+            </div>
+            <div className="grid gap-2 p-4 sm:grid-cols-2 sm:p-5 md:grid-cols-5">
+              {plasmaOneAccessCodes.map((code) => {
+                const copied = copiedAccessCode === code;
+                return (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => copyAccessCode(code)}
+                    className={cn(
+                      "group flex min-h-12 items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors",
+                      copied
+                        ? "border-success/45 bg-success/15 text-success"
+                        : "border-line/80 bg-black/25 text-white hover:border-brand/45 hover:bg-brand/[0.08]",
+                    )}
+                    aria-label={`Copy Plasma One access code ${code}`}
+                  >
+                    <span className="font-mono text-lg font-semibold tracking-[0.14em]">{code}</span>
+                    {copied ? (
+                      <Check className="h-4 w-4 shrink-0" />
+                    ) : (
+                      <Copy className="h-4 w-4 shrink-0 text-brand opacity-80 group-hover:opacity-100" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
 
           <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.02fr)_minmax(420px,.98fr)]">
             <section className="min-w-0">
