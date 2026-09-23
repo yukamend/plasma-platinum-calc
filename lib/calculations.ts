@@ -1,20 +1,22 @@
 import type { Assumptions, Results, Verdict } from "@/types";
 import {
   AI_CASHBACK_TIERS,
-  AIRLINE_PREMIUM_CAP,
+  AI_SUBSCRIPTION_MONTHLY_REBATE_CAP,
+  AIRLINE_SEMIANNUAL_SPEND_CAP,
   AIRLINE_PREMIUM_RATE,
   BASE_CASHBACK_TIERS,
+  PLATINUM_REFERRAL_BOOST_RATE,
+  PLATINUM_REFERRAL_BOOST_REWARD_CAP,
+  PLATINUM_REFERRAL_RATE,
   calculateTieredCashback,
 } from "./cashback";
 
 const verdictCopy: Record<Verdict, string> = {
-  "Likely not worth it": "This 12-month scenario produces too little value relative to the 100k XPL lock and its risks.",
+  "Likely not worth it": "This 12-month scenario produces too little value relative to the selected XPL lock and its risks.",
   Borderline: "This scenario leaves a limited edge that funding, token, or liquidity risk can erase.",
   Interesting: "This scenario looks compelling if the lock and remaining XPL exposure fit your portfolio.",
   "Strong setup": "This scenario leaves substantial room for carry, execution, and token risk.",
 };
-
-export const NON_USD_CARD_FEE_RATE = 0.01;
 
 export function calculateVerdict(value: number): Verdict {
   if (value < 1_500) return "Likely not worth it";
@@ -41,31 +43,31 @@ export function calculateResults(a: Assumptions): Results {
     a.monthlyAiSpend,
     AI_CASHBACK_TIERS,
   ) * 12;
-  const airlinePremiumSpend = Math.min(Math.max(0, a.monthlyAirlineSpend), AIRLINE_PREMIUM_CAP);
-  const airlineBaseSpend = Math.max(0, a.monthlyAirlineSpend - AIRLINE_PREMIUM_CAP);
   const airlineCashbackAnnual = (
-    airlinePremiumSpend * AIRLINE_PREMIUM_RATE +
-    calculateTieredCashback(airlineBaseSpend, BASE_CASHBACK_TIERS)
-  ) * 12;
+    Math.min(Math.max(0, a.airlineSpendFirstHalf), AIRLINE_SEMIANNUAL_SPEND_CAP) +
+    Math.min(Math.max(0, a.airlineSpendSecondHalf), AIRLINE_SEMIANNUAL_SPEND_CAP)
+  ) * AIRLINE_PREMIUM_RATE;
+  const subscriptionMonthlyBenefit = (monthlyCost: number) => Math.max(
+    Math.min(Math.max(0, monthlyCost), AI_SUBSCRIPTION_MONTHLY_REBATE_CAP),
+    Math.max(0, monthlyCost) * AI_CASHBACK_TIERS[0].rate,
+  );
   const subscriptionAnnual =
-    (a.userUsesChatGPT ? a.chatgptAnnualValue : 0) +
-    (a.userUsesClaude ? a.claudeAnnualValue : 0);
-  const annualCardSpend = (
-    a.monthlyEligibleSpend +
-    a.monthlyAiSpend +
-    a.monthlyAirlineSpend
-  ) * 12;
-  const annualForeignExchangeFees = a.cardSpendInUsd
-    ? 0
-    : annualCardSpend * NON_USD_CARD_FEE_RATE;
+    ((a.userUsesChatGPT ? subscriptionMonthlyBenefit(a.chatgptMonthlyCost) : 0) +
+    (a.userUsesClaude ? subscriptionMonthlyBenefit(a.claudeMonthlyCost) : 0)) * 12;
+  const referralAnnualValue =
+    Math.max(0, a.standardReferralSpend) * PLATINUM_REFERRAL_RATE +
+    Math.min(
+      Math.max(0, a.boostedReferralSpend) * PLATINUM_REFERRAL_BOOST_RATE,
+      PLATINUM_REFERRAL_BOOST_REWARD_CAP,
+    );
   const grossAnnualValue =
     baseCashbackAnnual +
     aiCashbackAnnual +
     airlineCashbackAnnual +
     subscriptionAnnual +
-    a.referralAnnualValue +
-    a.otherAnnualValue -
-    annualForeignExchangeFees;
+    referralAnnualValue +
+    a.perksAnnualValue +
+    a.otherAnnualValue;
   const benefitYield = lockNotionalUsd ? grossAnnualValue / lockNotionalUsd : 0;
 
   const hedgedNotionalUsd = a.hedgeEnabled ? lockNotionalUsd * (a.hedgePercent / 100) : 0;
@@ -102,7 +104,7 @@ export function calculateResults(a: Assumptions): Results {
     aiCashbackAnnual,
     airlineCashbackAnnual,
     subscriptionAnnual,
-    annualForeignExchangeFees,
+    referralAnnualValue,
     grossAnnualValue,
     benefitYield,
     hedgedNotionalUsd,

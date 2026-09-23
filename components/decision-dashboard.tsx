@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as Collapsible from "@radix-ui/react-collapsible";
-import { Check, ChevronDown, Clock3, Copy, ExternalLink, RefreshCcw } from "lucide-react";
+import { Check, ChevronDown, Copy, ExternalLink, RefreshCcw } from "lucide-react";
 import { AssumptionInput } from "@/components/assumption-input";
 import { ExportSummaryButton } from "@/components/export-summary-button";
 import { RiskNote } from "@/components/risk-note";
@@ -18,7 +18,6 @@ import {
   calculateResults,
   getAdoptionScenarios,
   getSensitivityScenarios,
-  NON_USD_CARD_FEE_RATE,
 } from "@/lib/calculations";
 import {
   DEFAULTS,
@@ -28,7 +27,13 @@ import {
   USER_SCENARIOS,
 } from "@/lib/defaults";
 import { formatNumber, formatPercent, formatUsd, formatUsdPrecise, formatXpl } from "@/lib/format";
-import { formatLockIncreaseCountdown, FUTURE_LOCK_AMOUNT_XPL } from "@/lib/lock-policy";
+import {
+  PLATINUM_LOCK_HELP_URL,
+  PLATINUM_TERMS_URL,
+  PROMOTIONAL_LOCK_AMOUNT_XPL,
+  STANDARD_LOCK_AMOUNT_XPL,
+  TERMS_VERIFIED_DATE,
+} from "@/lib/lock-policy";
 import { LOCK_ADDRESS, LOCK_ADDRESS_URL } from "@/lib/onchain";
 import { cn } from "@/lib/utils";
 import type { Assumptions, Verdict } from "@/types";
@@ -220,7 +225,6 @@ export function DecisionDashboard() {
   const [hedgeAdvanced, setHedgeAdvanced] = useState(false);
   const [scenarioExplanationOpen, setScenarioExplanationOpen] = useState(false);
   const [useFutureSupplyLock, setUseFutureSupplyLock] = useState(false);
-  const [lockCountdown, setLockCountdown] = useState("30 days remaining");
   const [lockPriceHighlight, setLockPriceHighlight] = useState(false);
   const lockPriceRef = useRef<HTMLDivElement>(null);
   const lockPriceEditedRef = useRef(false);
@@ -276,15 +280,8 @@ export function DecisionDashboard() {
     return () => controller.abort();
   }, []);
 
-  useEffect(() => {
-    const updateCountdown = () => setLockCountdown(formatLockIncreaseCountdown(Date.now()));
-    updateCountdown();
-    const interval = window.setInterval(updateCountdown, 60_000);
-    return () => window.clearInterval(interval);
-  }, []);
-
   const results = useMemo(() => calculateResults(assumptions), [assumptions]);
-  const supplyLockAmountXpl = useFutureSupplyLock ? FUTURE_LOCK_AMOUNT_XPL : DEFAULTS.lockAmountXpl;
+  const supplyLockAmountXpl = useFutureSupplyLock ? STANDARD_LOCK_AMOUNT_XPL : PROMOTIONAL_LOCK_AMOUNT_XPL;
   const currentEquivalentUsers = assumptions.currentLockedXpl / supplyLockAmountXpl;
   const supplyScenarios = useMemo(
     () => getAdoptionScenarios(
@@ -306,6 +303,10 @@ export function DecisionDashboard() {
       currentXplPrice: value,
       futureXplPrice: value,
     }));
+  };
+  const selectLockAmount = (lockAmountXpl: number) => {
+    update("lockAmountXpl", lockAmountXpl);
+    setUseFutureSupplyLock(lockAmountXpl === STANDARD_LOCK_AMOUNT_XPL);
   };
   const editLockPrice = () => {
     setInputView("lock");
@@ -333,6 +334,7 @@ export function DecisionDashboard() {
 
   const reset = () => {
     lockPriceEditedRef.current = false;
+    setUseFutureSupplyLock(false);
     const currentXplPrice = xplPriceSource?.usdPrice ?? DEFAULTS.currentXplPrice;
     setAssumptions({
       ...DEFAULTS,
@@ -347,8 +349,7 @@ XPL price: ${formatUsdPrecise(assumptions.currentXplPrice)}
 Future XPL price: ${formatUsdPrecise(assumptions.futureXplPrice)}
 Lock notional: ${formatUsd(results.lockNotionalUsd)}
 Monthly eligible spend: ${formatUsd(assumptions.monthlyEligibleSpend)}
-Card spending currency: ${assumptions.cardSpendInUsd ? "USD" : "Non-USD"}
-Estimated annual non-USD fee: ${formatUsd(results.annualForeignExchangeFees)}
+Eligible airline spend: ${formatUsd(assumptions.airlineSpendFirstHalf + assumptions.airlineSpendSecondHalf)}
 Gross annual card value: ${formatUsd(results.grossAnnualValue)}
 Hedge: ${assumptions.hedgeEnabled ? `${assumptions.hedgePercent}%` : "Off"}
 Estimated annual hedge cost: ${formatUsd(results.totalHedgeCost)}
@@ -521,43 +522,33 @@ Verdict: ${results.verdict}`;
                           inputMax={null}
                           step={250}
                           prefix="$"
-                          hint="Eligible spend outside the AI and airline categories. Those purchases use their own rates instead of stacking with base cashback."
+                          hint="Eligible spend outside boosted AI purchases and the first $3,000 of eligible airline spend in each half-year. Category rates replace base cashback."
                           onChange={(value) => update("monthlyEligibleSpend", value)}
                         />
-                        <div className="flex items-center justify-between gap-3 border-t border-line/60 pt-3">
-                          <div className="text-[10px] font-medium uppercase tracking-[0.1em] text-[#78938c]">Spend currency</div>
-                          <div className="flex items-center gap-2">
-                            <span className={cn("text-[11px] font-medium", assumptions.cardSpendInUsd ? "text-white" : "text-[#607c74]")}>USD</span>
-                            <Switch
-                              aria-label="Use non-USD card spending"
-                              className="scale-75"
-                              checked={!assumptions.cardSpendInUsd}
-                              onCheckedChange={(nonUsd) => update("cardSpendInUsd", !nonUsd)}
-                            />
-                            <span className={cn("whitespace-nowrap text-[11px] font-medium", assumptions.cardSpendInUsd ? "text-[#607c74]" : "text-white")}>
-                              Non-USD <span className="font-mono text-[9px] text-warning">(+{formatPercent(NON_USD_CARD_FEE_RATE)} fee)</span>
-                            </span>
-                          </div>
+                        <div className="flex items-center justify-between gap-3 border-t border-line/60 pt-3 text-[10px]">
+                          <div className="font-medium uppercase tracking-[0.1em] text-[#78938c]">Platinum FX</div>
+                          <div className="font-mono font-semibold text-success">0% added fee</div>
                         </div>
                       </div>
                       <div className="rounded-xl border border-line/80 bg-black/25 p-4 shadow-inset">
                         <div className="mb-3 flex items-center justify-between">
                           <div>
                             <div className="text-xs font-semibold text-[#dcefea]">Category cashback &amp; benefits</div>
-                            <div className="mt-0.5 text-[10px] text-[#78938c]">Enter AI and airline spend separately. Their rates replace base cashback.</div>
+                            <div className="mt-0.5 text-[10px] text-[#78938c]">Enter direct, eligible purchases only. Category rates replace base cashback.</div>
                           </div>
                           <div className="font-mono text-xs text-brand">{formatUsd(results.aiCashbackAnnual + results.airlineCashbackAnnual + results.subscriptionAnnual)}/yr</div>
                         </div>
-                        <div className="grid grid-cols-2 gap-3">
-                          <AssumptionInput label="AI spend / month" value={assumptions.monthlyAiSpend} prefix="$" step={25} onChange={(value) => update("monthlyAiSpend", value)} />
-                          <AssumptionInput label="Airline spend / month" value={assumptions.monthlyAirlineSpend} prefix="$" step={100} onChange={(value) => update("monthlyAirlineSpend", value)} />
+                        <div className="grid gap-3 sm:grid-cols-3">
+                          <AssumptionInput label="Other AI / month" value={assumptions.monthlyAiSpend} prefix="$" step={25} onChange={(value) => update("monthlyAiSpend", value)} />
+                          <AssumptionInput label="Flights · Jan–Jun" value={assumptions.airlineSpendFirstHalf} prefix="$" step={100} onChange={(value) => update("airlineSpendFirstHalf", value)} />
+                          <AssumptionInput label="Flights · Jul–Dec" value={assumptions.airlineSpendSecondHalf} prefix="$" step={100} onChange={(value) => update("airlineSpendSecondHalf", value)} />
                         </div>
                         <div className="mt-3 grid gap-2 sm:grid-cols-2">
                           <label className="flex cursor-pointer items-center justify-between rounded-lg border border-line px-3 py-2.5 text-xs text-[#c8d8d3]">
-                            ChatGPT Plus <Switch checked={assumptions.userUsesChatGPT} onCheckedChange={(value) => update("userUsesChatGPT", value)} />
+                            ChatGPT Plus · up to $20/mo <Switch checked={assumptions.userUsesChatGPT} onCheckedChange={(value) => update("userUsesChatGPT", value)} />
                           </label>
                           <label className="flex cursor-pointer items-center justify-between rounded-lg border border-line px-3 py-2.5 text-xs text-[#c8d8d3]">
-                            Claude Pro <Switch checked={assumptions.userUsesClaude} onCheckedChange={(value) => update("userUsesClaude", value)} />
+                            Claude Pro · up to $20/mo <Switch checked={assumptions.userUsesClaude} onCheckedChange={(value) => update("userUsesClaude", value)} />
                           </label>
                         </div>
                       </div>
@@ -574,16 +565,19 @@ Verdict: ${results.verdict}`;
                           10% first $500 · 5% next $500 · 1% above
                         </div>
                         <div className="rounded-lg border border-line/80 bg-black/20 p-3 text-[10px] leading-relaxed text-muted">
-                          <div className="mb-1 font-semibold uppercase tracking-wide text-ink">Airline · monthly</div>
-                          10% first $500 · base tiers above
+                          <div className="mb-1 font-semibold uppercase tracking-wide text-ink">Airline · semiannual</div>
+                          10% on up to $3K each half-year · $600/year maximum
                         </div>
                       </div>
                       <div className="grid grid-cols-2 gap-3">
-                        <AssumptionInput label="ChatGPT value" value={assumptions.chatgptAnnualValue} prefix="$" onChange={(value) => update("chatgptAnnualValue", value)} />
-                        <AssumptionInput label="Claude value" value={assumptions.claudeAnnualValue} prefix="$" onChange={(value) => update("claudeAnnualValue", value)} />
-                        <AssumptionInput label="Referral value" value={assumptions.referralAnnualValue} prefix="$" onChange={(value) => update("referralAnnualValue", value)} />
+                        <AssumptionInput label="ChatGPT cost / month" value={assumptions.chatgptMonthlyCost} prefix="$" onChange={(value) => update("chatgptMonthlyCost", value)} />
+                        <AssumptionInput label="Claude cost / month" value={assumptions.claudeMonthlyCost} prefix="$" onChange={(value) => update("claudeMonthlyCost", value)} />
+                        <AssumptionInput label="Standard referral spend" value={assumptions.standardReferralSpend} prefix="$" onChange={(value) => update("standardReferralSpend", value)} />
+                        <AssumptionInput label="Boosted referral spend" value={assumptions.boostedReferralSpend} prefix="$" onChange={(value) => update("boostedReferralSpend", value)} />
+                        <AssumptionInput label="Travel & Visa perks" value={assumptions.perksAnnualValue} prefix="$" onChange={(value) => update("perksAnnualValue", value)} />
                         <AssumptionInput label="Other value" value={assumptions.otherAnnualValue} prefix="$" onChange={(value) => update("otherAnnualValue", value)} />
                       </div>
+                      <p className="mt-3 text-[10px] leading-relaxed text-muted">Subscription benefits use the higher of the monthly USD rebate or estimated AI cashback, never both. Referral spend means your referred users’ eligible spend; the boost is capped at $300 per qualifying referral.</p>
                     </Disclosure>
                   </div>
                 ) : null}
@@ -592,18 +586,41 @@ Verdict: ${results.verdict}`;
                   <div>
                     <PanelHeading
                       step="2 · Lock cost"
-                      title="What does 100k XPL cost you?"
+                      title={`What does ${formatXpl(assumptions.lockAmountXpl)} XPL cost you?`}
                       body="Benefits are mostly fixed in USD. The capital committed to unlock them moves with XPL."
                       value={formatUsd(results.lockNotionalUsd)}
                       label="locked capital"
                     />
-                    <div className="mb-6 flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/[0.07] px-4 py-3">
-                      <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-warning">Lock requirement changing</div>
-                        <p className="mt-1 text-xs leading-relaxed text-[#d4c99a]">Platinum will require {formatXpl(FUTURE_LOCK_AMOUNT_XPL)} XPL from July 18, 2026. Plan against the higher requirement if your decision extends beyond that date.</p>
+                    <div className="mb-6 rounded-xl border border-warning/30 bg-warning/[0.07] px-4 py-3">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-warning">Choose the applicable lock</div>
+                          <p className="mt-1 text-xs leading-relaxed text-[#d4c99a]">Official pages currently show a 100,000 XPL promotional lock. The published standard and renewal requirement is 150,000 XPL; no supported calendar cutoff is stated.</p>
+                        </div>
+                        <div className="flex shrink-0 rounded-lg border border-warning/25 bg-black/20 p-1">
+                          {([
+                            [PROMOTIONAL_LOCK_AMOUNT_XPL, "Promo · 100k"],
+                            [STANDARD_LOCK_AMOUNT_XPL, "Standard · 150k"],
+                          ] as const).map(([amount, label]) => (
+                            <button
+                              key={amount}
+                              type="button"
+                              onClick={() => selectLockAmount(amount)}
+                              className={cn(
+                                "rounded-md px-2.5 py-1.5 text-[9px] font-semibold uppercase tracking-wide",
+                                assumptions.lockAmountXpl === amount ? "bg-warning/20 text-warning" : "text-[#9c956f] hover:text-white",
+                              )}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                      <span className="shrink-0 rounded-full border border-warning/30 bg-black/15 px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-wide text-warning">{lockCountdown}</span>
+                      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-warning/15 pt-2 text-[9px] text-[#9c956f]">
+                        <span>Verified {TERMS_VERIFIED_DATE}</span>
+                        <a href={PLATINUM_TERMS_URL} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-warning hover:text-white">Platinum terms <ExternalLink className="h-3 w-3" /></a>
+                        <a href={PLATINUM_LOCK_HELP_URL} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-warning hover:text-white">Lock guidance <ExternalLink className="h-3 w-3" /></a>
+                      </div>
                     </div>
                     <div
                       ref={lockPriceRef}
@@ -641,7 +658,7 @@ Verdict: ${results.verdict}`;
 
                     <Disclosure title="Lock & supply assumptions" open={lockAdvanced} onOpenChange={setLockAdvanced}>
                       <div className="grid grid-cols-2 gap-3">
-                        <AssumptionInput label="Lock amount" value={assumptions.lockAmountXpl} suffix="XPL" onChange={(value) => update("lockAmountXpl", value)} />
+                        <AssumptionInput label="Lock amount" value={assumptions.lockAmountXpl} suffix="XPL" onChange={selectLockAmount} />
                         <AssumptionInput label="Lock term" value={assumptions.lockMonths} suffix="mo" onChange={(value) => update("lockMonths", value)} />
                         <AssumptionInput label="Currently locked" value={assumptions.currentLockedXpl} suffix="XPL" onChange={(value) => update("currentLockedXpl", value)} />
                         <AssumptionInput label="Monthly unlock" value={assumptions.monthlyEcosystemUnlockXpl} suffix="XPL" onChange={(value) => update("monthlyEcosystemUnlockXpl", value)} />
@@ -786,7 +803,7 @@ Verdict: ${results.verdict}`;
                       <span className={cn("font-mono font-semibold", netValue >= 0 ? "text-success" : "text-danger")}>{formatSignedUsd(netValue)}</span>
                     </div>
                     <div className="flex items-center justify-between border-b border-line/70 px-4 py-3 text-xs">
-                      <div><span className="text-[#c8d8d3]">Locked spot P&amp;L</span><span className="ml-2 text-[9px] text-muted">100k XPL</span></div>
+                      <div><span className="text-[#c8d8d3]">Locked spot P&amp;L</span><span className="ml-2 text-[9px] text-muted">{formatXpl(assumptions.lockAmountXpl)} XPL</span></div>
                       <span className={cn("font-mono font-semibold", results.spotTokenPnl > 0 ? "text-success" : results.spotTokenPnl < 0 ? "text-danger" : "text-white")}>{formatSignedUsd(results.spotTokenPnl)}</span>
                     </div>
                     <div className="flex items-center justify-between border-b border-line/70 px-4 py-3 text-xs">
@@ -825,7 +842,7 @@ Verdict: ${results.verdict}`;
                   </div>
                 </div>
               </Card>
-              <p className="mt-3 px-1 text-[10px] leading-relaxed text-[#607c74]">Scenario tool, not financial advice. Terms and market conditions can change.</p>
+              <p className="mt-3 px-1 text-[10px] leading-relaxed text-[#607c74]">Scenario tool, not financial advice. Terms verified {TERMS_VERIFIED_DATE}; rates, eligibility, and market conditions can change.</p>
             </aside>
           </div>
 
@@ -851,13 +868,14 @@ Verdict: ${results.verdict}`;
                 <Card className="px-5 py-2 sm:px-6">
                   <BenefitLine label="Base cashback" note={`Marginal monthly tiers from 4% to 1% on ${formatUsd(results.annualBaseSpend)} base-category spend`} value={results.baseCashbackAnnual} total={results.grossAnnualValue} />
                   <BenefitLine label="AI cashback" note="10% first $500 · 5% next $500 · 1% above, replacing base" value={results.aiCashbackAnnual} total={results.grossAnnualValue} />
-                  <BenefitLine label="Airline cashback" note="10% first $500 · base tiers above, replacing base" value={results.airlineCashbackAnnual} total={results.grossAnnualValue} />
-                  <BenefitLine label="Subscriptions" note="Only services you already use" value={results.subscriptionAnnual} total={results.grossAnnualValue} />
-                  <BenefitLine label="Non-USD Visa fee" note={`${formatPercent(NON_USD_CARD_FEE_RATE)} of card spend when purchases are not in USD`} value={-results.annualForeignExchangeFees} total={results.grossAnnualValue} />
-                  <BenefitLine label="Other & referrals" note="Additional annual value" value={assumptions.referralAnnualValue + assumptions.otherAnnualValue} total={results.grossAnnualValue} />
+                  <BenefitLine label="Airline cashback" note="10% on up to $3K each half-year · $600/year maximum" value={results.airlineCashbackAnnual} total={results.grossAnnualValue} />
+                  <BenefitLine label="AI subscriptions" note="Higher of the monthly USD rebate or AI cashback" value={results.subscriptionAnnual} total={results.grossAnnualValue} />
+                  <BenefitLine label="Referral cashback" note="1% standard · promotional 3% capped at $300 per qualifying referral" value={results.referralAnnualValue} total={results.grossAnnualValue} />
+                  <BenefitLine label="Other perks" note="User-valued travel, Visa, and other benefits" value={assumptions.perksAnnualValue + assumptions.otherAnnualValue} total={results.grossAnnualValue} />
                 </Card>
                 <div className="space-y-3">
-                  <RiskNote tone="info">AI and airline cashback replace base cashback for those purchases; they do not stack. Subscription value counts only when it replaces an expense.</RiskNote>
+                  <RiskNote tone="info">AI and airline rates replace base cashback; they do not stack. Put airline spend beyond each $3,000 half-year allowance into base-category spend.</RiskNote>
+                  <RiskNote tone="info">Cashback is currently paid weekly in XPL. Its realized value can change before you sell or spend it.</RiskNote>
                 </div>
               </div>
             ) : null}
@@ -893,7 +911,7 @@ Verdict: ${results.verdict}`;
                 <div className="grid gap-3 lg:grid-cols-3">
                   <RiskNote>Funding can change quickly.</RiskNote>
                   <RiskNote>Perp hedges can be liquidated while spot XPL remains locked.</RiskNote>
-                  <RiskNote>Locked XPL is not margin unless a venue explicitly supports it.</RiskNote>
+                  <RiskNote>No early or partial unlock is supported. Upgrading restarts a 12-month lock, and the vault carries smart-contract risk.</RiskNote>
                 </div>
               </div>
             ) : null}
@@ -909,7 +927,10 @@ Verdict: ${results.verdict}`;
                         <Switch
                           aria-label="Use 150k XPL lock in supply model"
                           checked={useFutureSupplyLock}
-                          onCheckedChange={setUseFutureSupplyLock}
+                          onCheckedChange={(checked) => {
+                            setUseFutureSupplyLock(checked);
+                            update("lockAmountXpl", checked ? STANDARD_LOCK_AMOUNT_XPL : PROMOTIONAL_LOCK_AMOUNT_XPL);
+                          }}
                           className="scale-75"
                         />
                       </label>

@@ -16,8 +16,12 @@ export const AI_CASHBACK_TIERS: CashbackTier[] = [
   { upTo: null, rate: 0.01 },
 ];
 
-export const AIRLINE_PREMIUM_CAP = 500;
+export const AIRLINE_SEMIANNUAL_SPEND_CAP = 3_000;
 export const AIRLINE_PREMIUM_RATE = 0.1;
+export const AI_SUBSCRIPTION_MONTHLY_REBATE_CAP = 20;
+export const PLATINUM_REFERRAL_RATE = 0.01;
+export const PLATINUM_REFERRAL_BOOST_RATE = 0.03;
+export const PLATINUM_REFERRAL_BOOST_REWARD_CAP = 300;
 
 export function calculateTieredCashback(monthlySpend: number, tiers: CashbackTier[]) {
   let remainingSpend = Math.max(0, monthlySpend);

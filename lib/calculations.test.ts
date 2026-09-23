@@ -23,27 +23,47 @@ describe("Platinum calculations", () => {
     const result = calculateResults(DEFAULTS);
     expect(result.lockNotionalUsd).toBe(10_000);
     expect(result.baseCashbackAnnual).toBe(2_520);
-    expect(result.annualForeignExchangeFees).toBe(0);
-    expect(result.grossAnnualValue).toBe(3_020);
+    expect(result.subscriptionAnnual).toBe(480);
+    expect(result.grossAnnualValue).toBe(3_000);
     expect(result.totalHedgeCost).toBe(0);
-    expect(result.netAnnualValueHedged).toBe(3_020);
+    expect(result.netAnnualValueHedged).toBe(3_000);
     expect(result.spotTokenPnl).toBe(0);
     expect(result.shortHedgePnl).toBe(0);
-    expect(result.totalScenarioOutcome).toBe(3_020);
+    expect(result.totalScenarioOutcome).toBe(3_000);
     expect(result.verdict).toBe("Borderline");
   });
 
-  it("subtracts a 1% fee from all non-USD card spending", () => {
+  it("models the semiannual airline caps and current referral promotion", () => {
     const result = calculateResults({
       ...DEFAULTS,
-      cardSpendInUsd: false,
-      monthlyEligibleSpend: 6_000,
-      monthlyAiSpend: 500,
-      monthlyAirlineSpend: 500,
+      airlineSpendFirstHalf: 4_000,
+      airlineSpendSecondHalf: 2_000,
+      standardReferralSpend: 20_000,
+      boostedReferralSpend: 15_000,
     });
 
-    expect(result.annualForeignExchangeFees).toBe(840);
-    expect(result.grossAnnualValue).toBe(3_380);
+    expect(result.airlineCashbackAnnual).toBe(500);
+    expect(result.referralAnnualValue).toBe(500);
+    expect(result.grossAnnualValue).toBe(4_000);
+  });
+
+  it("uses the higher AI subscription benefit without stacking rebate and cashback", () => {
+    const standardSubscription = calculateResults({
+      ...DEFAULTS,
+      monthlyEligibleSpend: 0,
+      userUsesClaude: false,
+    });
+    expect(standardSubscription.subscriptionAnnual).toBe(240);
+    expect(standardSubscription.aiCashbackAnnual).toBe(0);
+
+    const highCostSubscription = calculateResults({
+      ...DEFAULTS,
+      monthlyEligibleSpend: 0,
+      userUsesClaude: false,
+      chatgptMonthlyCost: 300,
+    });
+    expect(highCostSubscription.subscriptionAnnual).toBe(360);
+    expect(highCostSubscription.aiCashbackAnnual).toBe(0);
   });
 
   it("treats negative funding as a benefit", () => {
@@ -65,14 +85,14 @@ describe("Platinum calculations", () => {
       hedgeEnabled: false,
       futureXplPrice: 0.05,
     });
-    expect(downside.totalScenarioOutcome).toBe(-1_980);
+    expect(downside.totalScenarioOutcome).toBe(-2_000);
     expect(downside.verdict).toBe("Likely not worth it");
 
     const flat = calculateResults({
       ...DEFAULTS,
       hedgeEnabled: false,
     });
-    expect(flat.totalScenarioOutcome).toBe(3_020);
+    expect(flat.totalScenarioOutcome).toBe(3_000);
     expect(flat.verdict).toBe("Borderline");
 
     const upside = calculateResults({
@@ -80,7 +100,7 @@ describe("Platinum calculations", () => {
       hedgeEnabled: false,
       futureXplPrice: 0.2,
     });
-    expect(upside.totalScenarioOutcome).toBe(13_020);
+    expect(upside.totalScenarioOutcome).toBe(13_000);
     expect(upside.verdict).toBe("Strong setup");
 
     const partiallyHedgedUpside = calculateResults({
@@ -88,7 +108,7 @@ describe("Platinum calculations", () => {
       hedgePercent: 50,
       futureXplPrice: 0.2,
     });
-    expect(partiallyHedgedUpside.totalScenarioOutcome).toBe(7_515);
+    expect(partiallyHedgedUpside.totalScenarioOutcome).toBe(7_495);
     expect(partiallyHedgedUpside.verdict).toBe("Strong setup");
   });
 
@@ -97,7 +117,7 @@ describe("Platinum calculations", () => {
     expect(fullyHedged.spotTokenPnl).toBe(10_000);
     expect(fullyHedged.shortHedgePnl).toBe(-10_000);
     expect(fullyHedged.netTokenPnl).toBe(0);
-    expect(fullyHedged.totalScenarioOutcome).toBe(2_010);
+    expect(fullyHedged.totalScenarioOutcome).toBe(1_990);
 
     const halfHedged = calculateResults({
       ...HEDGED_DEFAULTS,
@@ -107,14 +127,14 @@ describe("Platinum calculations", () => {
     expect(halfHedged.spotTokenPnl).toBe(10_000);
     expect(halfHedged.shortHedgePnl).toBe(-5_000);
     expect(halfHedged.netTokenPnl).toBe(5_000);
-    expect(halfHedged.totalScenarioOutcome).toBe(7_515);
+    expect(halfHedged.totalScenarioOutcome).toBe(7_495);
   });
 
   it("shows spot losses offset by the short when XPL falls", () => {
     const fullyHedged = calculateResults({ ...HEDGED_DEFAULTS, futureXplPrice: 0.05 });
     expect(fullyHedged.spotTokenPnl).toBe(-5_000);
     expect(fullyHedged.shortHedgePnl).toBe(5_000);
-    expect(fullyHedged.totalScenarioOutcome).toBe(2_010);
+    expect(fullyHedged.totalScenarioOutcome).toBe(1_990);
 
     const unhedged = calculateResults({
       ...DEFAULTS,
@@ -122,7 +142,7 @@ describe("Platinum calculations", () => {
       hedgeEnabled: false,
     });
     expect(unhedged.shortHedgePnl).toBe(0);
-    expect(unhedged.totalScenarioOutcome).toBe(-1_980);
+    expect(unhedged.totalScenarioOutcome).toBe(-2_000);
   });
 
   it("calculates marginal base, AI, and airline cashback tiers without stacking", () => {
@@ -138,11 +158,14 @@ describe("Platinum calculations", () => {
       ...DEFAULTS,
       monthlyEligibleSpend: 0,
       monthlyAiSpend: 1_500,
-      monthlyAirlineSpend: 1_000,
+      airlineSpendFirstHalf: 4_000,
+      airlineSpendSecondHalf: 2_000,
+      userUsesChatGPT: false,
+      userUsesClaude: false,
     });
     expect(result.baseCashbackAnnual).toBe(0);
     expect(result.aiCashbackAnnual).toBe(960);
-    expect(result.airlineCashbackAnnual).toBe(840);
+    expect(result.airlineCashbackAnnual).toBe(500);
   });
 
   it("builds tokenomics and sensitivity scenarios", () => {
